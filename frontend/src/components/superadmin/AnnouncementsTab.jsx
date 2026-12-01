@@ -11,7 +11,7 @@ const LINKS = [
   { value: "/dashboard/maintenance/dashboard?tab=mine", label: "My PMs" },
   { value: "/dashboard/maintenance/dashboard?tab=todo", label: "PM To do list" },
   { value: "/dashboard/documents", label: "Documents" },
-  { value: "/dashboard/alerts", label: "Low Stock Alerts" },
+  { value: "/dashboard/alerts", label: "Low Stock" },
   { value: "/dashboard/reports", label: "Reports" },
 ];
 const EMPTY = { title: "", message: "", roles: [], email: false, link: "" };

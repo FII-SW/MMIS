@@ -265,7 +265,7 @@ export const USER_FLOWS = [
     path: "/dashboard/alerts",
     outcome: "You know what to restock before the line runs out.",
     steps: [
-      { title: "Open Low Stock Alerts", detail: "It is in the left sidebar. The home screen also shows a Low Stock count." },
+      { title: "Open Low Stock", detail: "It is in the left sidebar. The home screen also shows a Low Stock count." },
       { title: "Filter by project or test area", detail: "Or search by the item name." },
       { title: "Read the quantity and the minimum", detail: "These are the items that need more stock." },
       { title: "Admins restock the item", detail: "Use Restock an existing item to add quantity to that row. Transfer can move stock from another project if that part already exists there." },

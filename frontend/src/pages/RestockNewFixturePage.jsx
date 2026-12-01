@@ -8,20 +8,34 @@ import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
 import ProjectSelector from "../components/ProjectSelector";
+import FixtureCategoryField from "../components/FixtureCategoryField";
 import FixtureDescriptorFields from "../components/FixtureDescriptorFields";
 import FixtureLifecycleFields from "../components/maintenance/FixtureLifecycleFields";
 import { isOnHold } from "../utils/fixtureLifecycle";
 import { testAreasForProject } from "../utils/testAreas";
+import {
+  categoryRequiredForTestArea,
+  composeFixtureName,
+  normalizeCategoryToken,
+} from "../utils/fixtureNaming";
 import {
   IC_PROGRAMMING_PROJECT,
   IC_PROGRAMMING_TEST_AREA,
   isIcProgrammingProject,
 } from "../utils/icProgramming";
 
-export default function RestockNewFixturePage() {
+export default function RestockNewFixturePage({
+  embedded = false,
+  onBack,
+  onSuccess,
+} = {}) {
   const navigate = useNavigate();
   const [accessLevel, setAccessLevel] = useState(null);
   const [loading, setLoading] = useState(true);
+  const goBack = () => {
+    if (onBack) onBack();
+    else navigate("/dashboard/restock/project/add-new");
+  };
   
   // Dropdown states
   const [showTestAreaDropdown, setShowTestAreaDropdown] = useState(false);
@@ -32,6 +46,7 @@ export default function RestockNewFixturePage() {
     fixture_name: "",
     project_name: "",
     test_area: "",
+    category: "",
     fixture_number: "", // number suffix OR full machine name for IC Programming
     asset_tag: "",
     fixture_serial_number: "",
@@ -91,29 +106,41 @@ export default function RestockNewFixturePage() {
         ...prev,
         fixture_name: (prev.fixture_number || "").trim(),
         test_area: prev.test_area || IC_PROGRAMMING_TEST_AREA,
+        category: "",
       }));
       return;
     }
     if (formData.project_name && formData.test_area && formData.fixture_number) {
-      const generatedName = `${formData.project_name}_${formData.test_area}_${formData.fixture_number}`;
+      const generatedName = composeFixtureName({
+        projectName: formData.project_name,
+        testArea: formData.test_area,
+        category: formData.category,
+        fixtureNumber: formData.fixture_number,
+      });
       setFormData((prev) => ({
         ...prev,
         fixture_name: generatedName,
       }));
     }
-  }, [formData.project_name, formData.test_area, formData.fixture_number]);
+  }, [formData.project_name, formData.test_area, formData.category, formData.fixture_number]);
 
   // Check if user is admin
   if (loading) {
+    if (embedded) {
+      return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    }
     return (
       <PageLoadingState
         title="New Fixture"
-        onBack={() => navigate("/dashboard/restock/project/add-new")}
+        onBack={goBack}
       />
     );
   }
 
   if (accessLevel !== "admin") {
+    if (embedded) {
+      return <p className="text-sm text-red-600 dark:text-red-400">Admin access required to add fixtures.</p>;
+    }
     return (
       <AccessDenied feature="the Restock feature" backTo="/dashboard/restock/project/add-new" />
     );
@@ -148,6 +175,11 @@ export default function RestockNewFixturePage() {
       alert("Please fill in all required fields. Test Area is required.");
       return;
     }
+    const category = icMode ? "" : normalizeCategoryToken(formData.category);
+    if (!icMode && categoryRequiredForTestArea(testArea) && !category) {
+      alert("Category is required (e.g. V3AD, V2Ah, Agora).");
+      return;
+    }
     if (isOnHold(formData.lifecycle_status) && !formData.hold_reason) {
       alert("On Hold fixtures need a hold location: Warehouse, PM, or N/A.");
       return;
@@ -155,13 +187,19 @@ export default function RestockNewFixturePage() {
 
     const finalFixtureName = icMode
       ? formData.fixture_number.trim()
-      : `${formData.project_name}_${testArea}_${formData.fixture_number}`;
+      : composeFixtureName({
+          projectName: formData.project_name,
+          testArea,
+          category,
+          fixtureNumber: formData.fixture_number,
+        });
 
     try {
       await API.post("/fixtures/", {
         fixture_name: finalFixtureName,
         project_name: icMode ? IC_PROGRAMMING_PROJECT : formData.project_name,
         test_area: testArea,
+        category: category || null,
         asset_tag: formData.asset_tag || "",
         fixture_serial_number: formData.fixture_serial_number || "",
         manufacturer: formData.manufacturer.trim() || null,
@@ -172,20 +210,16 @@ export default function RestockNewFixturePage() {
       });
 
       alert(icMode ? "Machine added successfully!" : "New fixture added successfully!");
-      navigate("/dashboard/restock/project");
+      if (onSuccess) onSuccess();
+      else navigate("/dashboard/restock/project");
     } catch (err) {
       console.error(err);
       alert(icMode ? "Failed to add machine" : "Failed to add new fixture");
     }
   };
 
-  return (
-    <div className="min-h-screen bg-transparent transition-colors">
-      <Header />
-
-      <PageHeaderWithBack title="New Fixture" onBack={() => navigate("/dashboard/restock/project/add-new")} />
-
-      <div className="max-w-2xl mx-auto px-8">
+  const formBody = (
+      <div className={embedded ? "mx-auto max-w-2xl" : "max-w-2xl mx-auto px-8"}>
         {/* FORM */}
         <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl shadow-lg p-8 mb-8 transition-colors">
           <div className="space-y-6">
@@ -246,7 +280,12 @@ export default function RestockNewFixturePage() {
                       <div
                         key={area}
                         onClick={() => {
-                          setFormData((prev) => ({ ...prev, test_area: area }));
+                          setFormData((prev) => ({
+                            ...prev,
+                            test_area: area,
+                            // Keep a hand-picked category; don't force Agora/Mobo from the test area.
+                            category: prev.category,
+                          }));
                           setTestAreaSearch(area);
                           setShowTestAreaDropdown(false);
                         }}
@@ -261,6 +300,14 @@ export default function RestockNewFixturePage() {
                 </div>
               )}
             </div>
+
+            {!isIcProgramming && (
+              <FixtureCategoryField
+                testArea={formData.test_area}
+                value={formData.category}
+                onChange={(category) => setFormData((prev) => ({ ...prev, category }))}
+              />
+            )}
 
             {/* Fixture Number / Machine name */}
             <div>
@@ -291,7 +338,12 @@ export default function RestockNewFixturePage() {
                 formData.fixture_number && (
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
                   Full Fixture Name: <span className="font-semibold text-blue-600 dark:text-blue-400">
-                    {formData.project_name}_{formData.test_area}_{formData.fixture_number}
+                    {composeFixtureName({
+                      projectName: formData.project_name,
+                      testArea: formData.test_area,
+                      category: formData.category,
+                      fixtureNumber: formData.fixture_number,
+                    })}
                   </span>
                 </p>
               )}
@@ -357,7 +409,7 @@ export default function RestockNewFixturePage() {
         <div className="flex justify-center gap-6 mb-8">
           <button
             className="px-8 py-3 bg-blue-200 dark:bg-blue-700 dark:text-white text-blue-800 rounded-md hover:bg-blue-300 dark:hover:bg-blue-600 shadow-md font-medium transition-colors"
-            onClick={() => navigate("/dashboard/restock/project/add-new")}
+            onClick={goBack}
           >
             Back
           </button>
@@ -370,6 +422,15 @@ export default function RestockNewFixturePage() {
           </button>
         </div>
       </div>
+  );
+
+  if (embedded) return formBody;
+
+  return (
+    <div className="min-h-screen bg-transparent transition-colors">
+      <Header />
+      <PageHeaderWithBack title="New Fixture" onBack={goBack} />
+      {formBody}
     </div>
   );
 }

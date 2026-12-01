@@ -168,6 +168,7 @@ def _serialize_fixture(fixture: models.Fixture, assignees: dict[int, str] | None
         "fixture_name": fixture.fixture_name,
         "project_name": fixture.project_name,
         "test_area": fixture.test_area,
+        "category": getattr(fixture, "category", None),
         "asset_tag": fixture.asset_tag,
         "fixture_serial_number": fixture.fixture_serial_number,
         "manufacturer": fixture.manufacturer,

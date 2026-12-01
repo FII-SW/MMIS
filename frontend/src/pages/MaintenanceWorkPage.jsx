@@ -5,6 +5,7 @@ import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
 import BulkDescriptorEditor from "../components/maintenance/BulkDescriptorEditor";
 import FixturePMTable from "../components/maintenance/FixturePMTable";
+import FloorOpsWorkBanner from "../components/maintenance/FloorOpsWorkBanner";
 import useStickyState from "../components/maintenance/useStickyState";
 import { isAdminUser } from "../utils/auth";
 import {
@@ -28,6 +29,7 @@ import {
   sequenceSearchToken,
 } from "../utils/fixtureSequence";
 import { LIFECYCLE_OPTIONS } from "../utils/fixtureLifecycle";
+import { PRODUCTION_LINE_FILTERS, productionLineMatchesFilter } from "../utils/productionLines";
 
 const PAGE_SIZES = [25, 50, 100];
 const PM_TYPE_ORDER = Object.keys(PM_TYPE_LABELS);
@@ -58,13 +60,19 @@ function textCompare(field) {
 const COMPARATORS = {
   urgency: urgencyCompare,
   name: (a, b) => naturalCompare(a.fixture_name, b.fixture_name),
+  category: textCompare("category"),
+  lifecycle: (a, b) =>
+    naturalCompare(a.lifecycle_status || "production", b.lifecycle_status || "production") ||
+    naturalCompare(a.fixture_name, b.fixture_name),
   line: textCompare("production_line"),
   manufacturer: textCompare("manufacturer"),
 };
 
 const SORT_OPTIONS = [
+  { value: "name", label: "Fixture number" },
   { value: "urgency", label: "Most urgent first" },
-  { value: "name", label: "Fixture name" },
+  { value: "lifecycle", label: "Status (Production / Hold)" },
+  { value: "category", label: "Category" },
   { value: "line", label: "Production line" },
   { value: "manufacturer", label: "Manufacturer" },
 ];
@@ -110,9 +118,12 @@ export default function MaintenanceWorkPage() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useStickyState("mmis:pm-work:sort", "urgency");
-  const [sortDir, setSortDir] = useStickyState("mmis:pm-work:sort-dir", "asc");
+  // Default: fixture number order (_01, _02…) — friendlier than overdue-first.
+  // Bumped storage key so existing "urgency" sticky prefs reset to number order.
+  const [sortKey, setSortKey] = useStickyState("mmis:pm-work:sort-v2", "name");
+  const [sortDir, setSortDir] = useStickyState("mmis:pm-work:sort-dir-v2", "asc");
   const [lineFilter, setLineFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [lifecycleFilter, setLifecycleFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useStickyState("mmis:pm-work:page-size", PAGE_SIZES[0]);
@@ -169,13 +180,14 @@ export default function MaintenanceWorkPage() {
     setParams(next, { replace: true });
   };
 
-  const lines = useMemo(
-    () =>
-      [...new Set(fixtures.map((fx) => fx.production_line).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true })
-      ),
-    [fixtures]
-  );
+  const categoryOptions = useMemo(() => {
+    const set = new Set();
+    fixtures.forEach((fx) => {
+      const cat = (fx.category || "").trim();
+      if (cat) set.add(cat);
+    });
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  }, [fixtures]);
 
   const visibleFixtures = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -183,8 +195,8 @@ export default function MaintenanceWorkPage() {
       if (stateFilter !== "all" && fx.pm.state !== stateFilter) return false;
       const life = fx.lifecycle_status || "production";
       if (lifecycleFilter !== "all" && life !== lifecycleFilter) return false;
-      if (lineFilter === "none" && fx.production_line) return false;
-      if (lineFilter !== "all" && lineFilter !== "none" && fx.production_line !== lineFilter) return false;
+      if (!productionLineMatchesFilter(fx.production_line, lineFilter)) return false;
+      if (categoryFilter !== "all" && (fx.category || "").trim() !== categoryFilter) return false;
       if (!q) return true;
       return [
         fx.fixture_name,
@@ -192,6 +204,7 @@ export default function MaintenanceWorkPage() {
         fx.fixture_serial_number,
         fx.manufacturer,
         fx.production_line,
+        fx.category,
         fx.project_name,
         fx.test_area,
       ].some((value) => (value || "").toLowerCase().includes(q));
@@ -200,7 +213,7 @@ export default function MaintenanceWorkPage() {
     const sorted = [...filtered].sort(compare);
     if (sortDir === "desc") sorted.reverse();
     return sorted;
-  }, [fixtures, search, stateFilter, lifecycleFilter, lineFilter, sortKey, sortDir]);
+  }, [fixtures, search, stateFilter, lifecycleFilter, lineFilter, categoryFilter, sortKey, sortDir]);
 
   const pmTypeColumns = useMemo(() => {
     const present = new Set(fixtures.flatMap((fx) => fx.pm?.pm_types || []));
@@ -217,13 +230,14 @@ export default function MaintenanceWorkPage() {
     setStateFilter("all");
     setLifecycleFilter("all");
     setLineFilter("all");
+    setCategoryFilter("all");
     setSortKey("name");
     setSortDir("asc");
   };
 
   useEffect(() => {
     setPage(1);
-  }, [search, stateFilter, lifecycleFilter, lineFilter, sortKey, sortDir, pageSize]);
+  }, [search, stateFilter, lifecycleFilter, lineFilter, categoryFilter, sortKey, sortDir, pageSize]);
 
   const pageCount = Math.max(1, Math.ceil(visibleFixtures.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -247,10 +261,15 @@ export default function MaintenanceWorkPage() {
   };
 
   const filtersActive =
-    Boolean(search.trim()) || lineFilter !== "all" || stateFilter !== "all" || lifecycleFilter !== "all";
+    Boolean(search.trim()) ||
+    lineFilter !== "all" ||
+    categoryFilter !== "all" ||
+    stateFilter !== "all" ||
+    lifecycleFilter !== "all";
   const clearFilters = () => {
     setSearch("");
     setLineFilter("all");
+    setCategoryFilter("all");
     setLifecycleFilter("all");
     setStateFilter("all");
   };
@@ -284,34 +303,34 @@ export default function MaintenanceWorkPage() {
   const upToDatePct = activeCount
     ? Math.round((((summary.ok || 0) + (summary.due_soon || 0)) / activeCount) * 100)
     : 0;
+  const lifecycleCounts = fixtures.reduce(
+    (acc, fx) => {
+      const key = fx.lifecycle_status || "production";
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    },
+    { production: 0, on_hold: 0, development: 0 }
+  );
 
   return (
     <div className="min-h-screen bg-transparent transition-colors">
       <PageHeaderWithBack title={FIXTURE_MAINTENANCE_TITLE} onBack={handleBack} />
 
-      <p className="mb-1 px-4 text-center text-sm font-semibold text-gray-700 dark:text-gray-300">
-        {allMode ? (
-          "All projects · PM fixtures"
-        ) : (
-          <>
-            Project: <span className="text-blue-600 dark:text-blue-400">{project}</span>
-            {testArea && (
-              <>
-                {" "}
-                — Test Area: <span className="text-blue-600 dark:text-blue-400">{testArea}</span>
-              </>
-            )}
-          </>
-        )}
-      </p>
-      <p className="mb-0.5 text-center text-base font-semibold text-gray-700 dark:text-gray-300">Select fixture</p>
-      <p className="mb-3 text-center text-xs text-gray-500 dark:text-gray-400">
-        {fixtures.length} fixture{fixtures.length === 1 ? "" : "s"}
-        {pmTypeColumns.length > 0 && ` · ${pmTypeColumns.map((t) => PM_TYPE_LABELS[t]).join(" & ")}`}
-        {hasPM && ` · ${upToDatePct}% PM up to date`}
-      </p>
-
       <div className="mx-auto max-w-7xl space-y-3 px-2 pb-6">
+        <FloorOpsWorkBanner
+          project={project}
+          testArea={testArea}
+          allMode={allMode}
+          fixtureCount={fixtures.length}
+          lifecycleCounts={lifecycleCounts}
+          lifecycleFilter={lifecycleFilter}
+          onLifecycleFilter={setLifecycleFilter}
+          overdue={summary?.overdue || 0}
+          dueSoon={summary?.due_soon || 0}
+          upToDatePct={hasPM ? upToDatePct : 0}
+          pmTypes={pmTypeColumns.map((t) => PM_TYPE_LABELS[t])}
+        />
+
         {hasPM && (
           <div className="flex flex-wrap justify-center gap-2">
             <StatusPill label="All" value={fixtures.length} active={stateFilter === "all"} onClick={() => setStateFilter("all")} />
@@ -367,20 +386,32 @@ export default function MaintenanceWorkPage() {
                     </option>
                   ))}
                 </select>
-                {lines.length > 0 && (
+                <select
+                  value={PRODUCTION_LINE_FILTERS.includes(lineFilter) ? lineFilter : "all"}
+                  onChange={(e) => setLineFilter(e.target.value)}
+                  aria-label="Filter by production line"
+                  className="rounded-lg border border-gray-300 bg-white p-2.5 text-sm shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                >
+                  <option value="all">All lines</option>
+                  {PRODUCTION_LINE_FILTERS.map((line) => (
+                    <option key={line} value={line}>
+                      {line}
+                    </option>
+                  ))}
+                </select>
+                {categoryOptions.length > 0 && (
                   <select
-                    value={lineFilter}
-                    onChange={(e) => setLineFilter(e.target.value)}
-                    aria-label="Filter by production line"
+                    value={categoryOptions.includes(categoryFilter) ? categoryFilter : "all"}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    aria-label="Filter by category"
                     className="rounded-lg border border-gray-300 bg-white p-2.5 text-sm shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
                   >
-                    <option value="all">All lines</option>
-                    {lines.map((line) => (
-                      <option key={line} value={line}>
-                        {line}
+                    <option value="all">All categories</option>
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
                       </option>
                     ))}
-                    <option value="none">Line not set</option>
                   </select>
                 )}
                 <select
@@ -418,7 +449,10 @@ export default function MaintenanceWorkPage() {
                   ? `${fixtures.length} fixtures`
                   : `${visibleFixtures.length} of ${fixtures.length} fixtures match`}
                 {stateFilter !== "all" && ` · ${PM_STATE_META[stateFilter]?.label || stateFilter}`}
-                {lineFilter !== "all" && ` · ${lineFilter === "none" ? "Line not set" : lineFilter}`}
+                {lifecycleFilter !== "all" &&
+                  ` · ${LIFECYCLE_OPTIONS.find((o) => o.value === lifecycleFilter)?.label || lifecycleFilter}`}
+                {PRODUCTION_LINE_FILTERS.includes(lineFilter) && ` · ${lineFilter}`}
+                {categoryFilter !== "all" && ` · ${categoryFilter}`}
               </span>
               <span className="flex items-center gap-3">
                 {filtersActive && (

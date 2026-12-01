@@ -7,12 +7,26 @@ import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
 import ProjectSelector from "../components/ProjectSelector";
+import FixtureCategoryField from "../components/FixtureCategoryField";
 import FixtureDescriptorFields from "../components/FixtureDescriptorFields";
 import { apiErrorMessage } from "../utils/apiError";
 import { testAreasForProject } from "../utils/testAreas";
+import {
+  categoryRequiredForTestArea,
+  composeFixtureName,
+  defaultCategoryForTestArea,
+  normalizeCategoryToken,
+  parseFixtureNameParts,
+} from "../utils/fixtureNaming";
 
-export default function RestockEditFixturePage() {
-  const { fixture_id } = useParams();
+export default function RestockEditFixturePage({
+  embedded = false,
+  fixtureId: fixtureIdProp,
+  onBack,
+  onSuccess,
+} = {}) {
+  const { fixture_id: fixtureIdParam } = useParams();
+  const fixture_id = fixtureIdProp || fixtureIdParam;
   const navigate = useNavigate();
 
   const [fixture, setFixture] = useState(null);
@@ -20,6 +34,7 @@ export default function RestockEditFixturePage() {
     fixture_id: "",
     fixture_name: "",
     test_area: "",
+    category: "",
     project_name: "",
     fixture_number: "", // Extracted number from fixture_name
     asset_tag: "",
@@ -54,18 +69,6 @@ export default function RestockEditFixturePage() {
     setLoading(false);
   }, []);
 
-  // Extract fixture number from fixture_name (format: project_testarea_number)
-  const extractFixtureNumber = (fixtureName, projectName, testArea) => {
-    if (!fixtureName || !projectName || !testArea) return "";
-    const prefix = `${projectName}_${testArea}_`;
-    if (fixtureName.startsWith(prefix)) {
-      return fixtureName.replace(prefix, "");
-    }
-    // Fallback: try to extract number from end
-    const parts = fixtureName.split("_");
-    return parts[parts.length - 1] || "";
-  };
-
   // Load fixture details
   useEffect(() => {
     if (!fixture_id) return;
@@ -76,17 +79,19 @@ export default function RestockEditFixturePage() {
         setFixture(fixtureData);
         const projectName = fixtureData.project_name || "";
         const testArea = fixtureData.test_area || "";
-        const fixtureNumber = extractFixtureNumber(
+        const parsed = parseFixtureNameParts(
           fixtureData.fixture_name || "",
           projectName,
-          testArea
+          testArea,
+          fixtureData.category || ""
         );
         setFormData({
           fixture_id: fixtureData.fixture_id || "",
           fixture_name: fixtureData.fixture_name || "",
           test_area: testArea,
+          category: parsed.category || defaultCategoryForTestArea(testArea),
           project_name: projectName,
-          fixture_number: fixtureNumber,
+          fixture_number: parsed.fixtureNumber,
           asset_tag: fixtureData.asset_tag || "",
           fixture_serial_number: fixtureData.fixture_serial_number || "",
           manufacturer: fixtureData.manufacturer || "",
@@ -97,16 +102,21 @@ export default function RestockEditFixturePage() {
       .catch((err) => console.error("Error loading fixture:", err));
   }, [fixture_id]);
 
-  // Auto-generate fixture_name from project_name, test_area, and fixture_number
+  // Auto-generate fixture_name from project, test area, category, and number
   useEffect(() => {
     if (formData.project_name && formData.test_area && formData.fixture_number) {
-      const generatedName = `${formData.project_name}_${formData.test_area}_${formData.fixture_number}`;
+      const generatedName = composeFixtureName({
+        projectName: formData.project_name,
+        testArea: formData.test_area,
+        category: formData.category,
+        fixtureNumber: formData.fixture_number,
+      });
       setFormData((prev) => ({
         ...prev,
         fixture_name: generatedName,
       }));
     }
-  }, [formData.project_name, formData.test_area, formData.fixture_number]);
+  }, [formData.project_name, formData.test_area, formData.category, formData.fixture_number]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -123,15 +133,22 @@ export default function RestockEditFixturePage() {
   }, []);
 
   // Check if user is admin
-  const handleBack = () => navigate("/dashboard/restock/project");
+  const handleBack = () => {
+    if (onBack) onBack();
+    else navigate("/dashboard/restock/project");
+  };
 
   if (loading) {
+    if (embedded) return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
     return (
       <PageLoadingState title="Edit Fixture" onBack={handleBack} />
     );
   }
 
   if (accessLevel !== "admin") {
+    if (embedded) {
+      return <p className="text-sm text-red-600 dark:text-red-400">Admin access required to edit fixtures.</p>;
+    }
     return <AccessDenied feature="the Restock feature" backTo="/dashboard" />;
   }
 
@@ -156,26 +173,37 @@ export default function RestockEditFixturePage() {
       alert("Please fill in Test Area");
       return;
     }
+    const category = normalizeCategoryToken(formData.category);
+    if (categoryRequiredForTestArea(formData.test_area) && !category) {
+      alert("Category is required (e.g. V3AD, V2Ah, Agora).");
+      return;
+    }
 
-    // Generate final fixture_name
-    const finalFixtureName = `${formData.project_name}_${formData.test_area}_${formData.fixture_number}`;
+    const finalFixtureName = composeFixtureName({
+      projectName: formData.project_name,
+      testArea: formData.test_area,
+      category,
+      fixtureNumber: formData.fixture_number,
+    });
 
     try {
       await API.put(`/fixtures/${fixture_id}`, {
         fixture_name: finalFixtureName,
         project_name: formData.project_name,
         test_area: formData.test_area,
-        asset_tag: formData.asset_tag || "",
-        fixture_serial_number: formData.fixture_serial_number || "",
+        category: category || null,
+        asset_tag: formData.asset_tag.trim(),
+        fixture_serial_number: formData.fixture_serial_number.trim(),
         manufacturer: formData.manufacturer.trim() || null,
         production_line: formData.production_line.trim() || null,
       });
 
       alert("Fixture updated successfully!");
-      navigate("/dashboard/reports/current-inventory");
+      if (onSuccess) onSuccess();
+      else navigate("/dashboard/reports/current-inventory");
     } catch (err) {
       console.error(err);
-      alert("Failed to update fixture: " + apiErrorMessage(err, err.message));
+      alert(apiErrorMessage(err, "Failed to update fixture."));
     }
   };
 
@@ -188,25 +216,22 @@ export default function RestockEditFixturePage() {
     try {
       await API.delete(`/fixtures/${fixture_id}`);
       alert("Fixture deleted.");
-      navigate("/dashboard/reports/current-inventory");
+      if (onSuccess) onSuccess();
+      else navigate("/dashboard/reports/current-inventory");
     } catch (err) {
       alert("Could not delete the fixture: " + apiErrorMessage(err, err.message));
     }
   };
 
   if (!fixture) {
+    if (embedded) return <p className="text-sm text-gray-500 dark:text-gray-400">Loading fixture…</p>;
     return (
       <PageLoadingState title="Edit Fixture" onBack={handleBack} message="Loading fixture..." />
     );
   }
 
-  return (
-    <div className="min-h-screen bg-transparent transition-colors">
-      <Header />
-
-      <PageHeaderWithBack title="Edit Fixture" onBack={handleBack} />
-
-      <div className="max-w-2xl mx-auto px-8">
+  const formBody = (
+      <div className={embedded ? "mx-auto max-w-2xl" : "max-w-2xl mx-auto px-8"}>
         {/* FORM */}
         <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl shadow-lg p-8 mb-8 transition-colors">
           <div className="space-y-6">
@@ -260,7 +285,11 @@ export default function RestockEditFixturePage() {
                       <div
                         key={area}
                         onClick={() => {
-                          setFormData((prev) => ({ ...prev, test_area: area }));
+                          setFormData((prev) => ({
+                            ...prev,
+                            test_area: area,
+                            category: prev.category,
+                          }));
                           setTestAreaSearch(area);
                           setShowTestAreaDropdown(false);
                         }}
@@ -275,6 +304,12 @@ export default function RestockEditFixturePage() {
                 </div>
               )}
             </div>
+
+            <FixtureCategoryField
+              testArea={formData.test_area}
+              value={formData.category}
+              onChange={(category) => setFormData((prev) => ({ ...prev, category }))}
+            />
 
             {/* Fixture Number */}
             <div>
@@ -293,7 +328,12 @@ export default function RestockEditFixturePage() {
               {formData.project_name && formData.test_area && formData.fixture_number && (
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
                   Full Fixture Name: <span className="font-semibold text-blue-600 dark:text-blue-400">
-                    {formData.project_name}_{formData.test_area}_{formData.fixture_number}
+                    {composeFixtureName({
+                      projectName: formData.project_name,
+                      testArea: formData.test_area,
+                      category: formData.category,
+                      fixtureNumber: formData.fixture_number,
+                    })}
                   </span>
                 </p>
               )}
@@ -341,7 +381,7 @@ export default function RestockEditFixturePage() {
         <div className="flex justify-center gap-6 mb-8">
           <button
             className="px-8 py-3 bg-blue-200 dark:bg-blue-700 dark:text-white text-blue-800 rounded-md hover:bg-blue-300 dark:hover:bg-blue-600 shadow-md font-medium transition-colors"
-            onClick={() => navigate("/dashboard/reports/current-inventory")}
+            onClick={handleBack}
           >
             Back
           </button>
@@ -363,6 +403,15 @@ export default function RestockEditFixturePage() {
           )}
         </div>
       </div>
+  );
+
+  if (embedded) return formBody;
+
+  return (
+    <div className="min-h-screen bg-transparent transition-colors">
+      <Header />
+      <PageHeaderWithBack title="Edit Fixture" onBack={handleBack} />
+      {formBody}
     </div>
   );
 }

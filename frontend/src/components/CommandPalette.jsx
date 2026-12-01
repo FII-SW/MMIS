@@ -80,7 +80,7 @@ function buildCommands(role) {
     {
       id: "alerts",
       group: "Go",
-      label: "Low stock alerts",
+      label: "Low stock",
       hint: "Items below minimum",
       path: "/dashboard/alerts",
       keywords: "shortage",
@@ -117,10 +117,18 @@ function buildCommands(role) {
       path: "/dashboard/servers",
       keywords: "ip mac line os",
     },
+    admin && {
+      id: "manage-fixtures",
+      group: "Fixtures",
+      label: "Manage fixtures",
+      hint: "Add, edit, customize fixtures",
+      path: "/dashboard/fixtures",
+      keywords: "add edit category new fixture",
+    },
     {
       id: "fixtures",
       group: "Fixtures",
-      label: "Fixture maintenance",
+      label: "PM by project",
       hint: "Pick project → area → fixture",
       path: "/dashboard/maintenance",
       keywords: "pm preventive",

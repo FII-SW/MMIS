@@ -252,15 +252,26 @@ export default function MaintenanceDashboardTab({ onOpenTab }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <HealthRing
-              value={healthPct ?? 0}
-              size={128}
-              stroke={11}
-              color={ringColor}
-              label="Up to date"
-              sublabel="active PM"
-              tone="onDark"
-            />
+            <div className="flex flex-col items-center gap-1">
+              <HealthRing
+                value={healthPct ?? 0}
+                size={128}
+                stroke={11}
+                color={ringColor}
+                label="Up to date"
+                sublabel="active PM"
+                tone="onDark"
+              />
+              <p className="mmis-pm-font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-100/70">
+                {totals?.fixtures != null ? (
+                  <>
+                    <AnimatedNumber value={totals.fixtures} /> fixtures tracked
+                  </>
+                ) : (
+                  "—"
+                )}
+              </p>
+            </div>
             <div className="grid min-w-[11rem] grid-cols-2 gap-2 sm:min-w-[14rem]">
               <HeroStat
                 label="Overdue"
@@ -276,13 +287,8 @@ export default function MaintenanceDashboardTab({ onOpenTab }) {
                 delay={140}
                 onClick={() => onOpenTab("todo", "due_soon")}
               />
-              <HeroStat label="Fixtures" value={totals?.fixtures} delay={200} />
-              <HeroStat
-                label="On hold"
-                value={(totals?.on_hold || 0) + (totals?.development || 0) + (totals?.paused || 0)}
-                tone="ok"
-                delay={260}
-              />
+              <HeroStat label="On hold" value={totals?.on_hold} tone="ok" delay={200} />
+              <HeroStat label="Development" value={totals?.development} tone="ok" delay={260} />
             </div>
           </div>
         </div>

@@ -127,6 +127,7 @@ class FixtureBase(BaseModel):
     fixture_name: str
     test_area: str
     project_name: str
+    category: Optional[str] = None
     asset_tag: Optional[str] = ""
     fixture_serial_number: Optional[str] = ""
     manufacturer: Optional[str] = None
@@ -138,7 +139,7 @@ class FixtureDescriptorsUpdate(BaseModel):
     manufacturer: Optional[str] = Field(default=None, max_length=100)
     production_line: Optional[str] = Field(default=None, max_length=50)
     asset_tag: Optional[str] = Field(default=None, max_length=50)
-    fixture_serial_number: Optional[str] = Field(default=None, max_length=50)
+    fixture_serial_number: Optional[str] = Field(default=None, max_length=100)
     lifecycle_status: Optional[str] = Field(default=None, max_length=20)
     hold_reason: Optional[str] = Field(default=None, max_length=20)
 

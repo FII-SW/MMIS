@@ -69,10 +69,41 @@ function Tag({ children, tone = "gray" }) {
   const tones = {
     blue: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200",
     gray: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300",
+    teal: "bg-teal-100 text-teal-900 dark:bg-teal-900/40 dark:text-teal-200",
   };
   return (
     <span className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}>
       {children}
+    </span>
+  );
+}
+
+const LIFE_LED = {
+  production: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]",
+  on_hold: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.75)]",
+  development: "bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)]",
+};
+
+function LifecycleCell({ status, holdReason }) {
+  const life = status || "production";
+  return (
+    <span
+      className={`inline-flex max-w-full items-center gap-1.5 rounded border px-1.5 py-1 text-[11px] font-semibold ${lifecycleBadgeClass(
+        life
+      )}`}
+      title={
+        isOnHold(life) && holdReason
+          ? `${lifecycleLabel(life)} · ${holdReasonLabel(holdReason)}`
+          : lifecycleLabel(life)
+      }
+    >
+      <span className={`h-2 w-2 shrink-0 rounded-full ${LIFE_LED[life] || LIFE_LED.production}`} aria-hidden />
+      <span className="min-w-0 truncate">
+        {lifecycleLabel(life)}
+        {isOnHold(life) && holdReason ? (
+          <span className="opacity-80"> · {holdReasonLabel(holdReason)}</span>
+        ) : null}
+      </span>
     </span>
   );
 }
@@ -94,8 +125,10 @@ export default function FixturePMTable({
         <table className="min-w-full text-sm">
           <thead className="bg-gray-50 border-b dark:bg-gray-900/60 dark:border-gray-700">
             <tr>
-              <SortHeader label="Status" column="urgency" {...sortProps} className="w-36" />
+              <SortHeader label="PM" column="urgency" {...sortProps} className="w-36" />
               <SortHeader label="Fixture" column="name" {...sortProps} />
+              <SortHeader label="Category" column="category" {...sortProps} className="w-24" />
+              <SortHeader label="Status" column="lifecycle" {...sortProps} className="w-36" />
               <SortHeader label="Line" column="line" {...sortProps} className="w-24" />
               <SortHeader label="Manufacturer" column="manufacturer" {...sortProps} className="w-44" />
               {pmTypes.map((type) => (
@@ -116,6 +149,7 @@ export default function FixturePMTable({
             {fixtures.map((fx) => {
               const { pm } = fx;
               const meta = pm.state ? PM_STATE_META[pm.state] : null;
+              const life = fx.lifecycle_status || "production";
               return (
                 <tr
                   key={fx.fixture_id}
@@ -135,21 +169,12 @@ export default function FixturePMTable({
                     )}
                   </td>
                   <td className="px-3 py-2.5 align-top">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">{fx.fixture_name}</span>
-                      {fx.lifecycle_status && fx.lifecycle_status !== "production" && (
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${lifecycleBadgeClass(
-                            fx.lifecycle_status
-                          )}`}
-                        >
-                          {lifecycleLabel(fx.lifecycle_status)}
-                          {isOnHold(fx.lifecycle_status) && fx.hold_reason
-                            ? ` · ${holdReasonLabel(fx.hold_reason)}`
-                            : ""}
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className="break-words font-semibold text-gray-900 dark:text-gray-100"
+                      title={fx.fixture_name}
+                    >
+                      {fx.fixture_name}
+                    </span>
                     {showLocation && (
                       <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
                         {fx.project_name} · {fx.test_area}
@@ -158,6 +183,16 @@ export default function FixturePMTable({
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
                       Asset {fx.asset_tag || "—"} · S/N {fx.fixture_serial_number || "—"}
                     </p>
+                  </td>
+                  <td className="px-3 py-2.5 align-top">
+                    {fx.category ? (
+                      <Tag tone="teal">{fx.category}</Tag>
+                    ) : (
+                      <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 align-top">
+                    <LifecycleCell status={life} holdReason={fx.hold_reason} />
                   </td>
                   <td className="px-3 py-2.5 align-top">
                     {fx.production_line ? (
@@ -209,7 +244,9 @@ export default function FixturePMTable({
               <button type="button" onClick={() => onOpen(fx)} className="w-full text-left">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{fx.fixture_name}</p>
+                    <p className="break-words font-semibold text-gray-900 dark:text-gray-100" title={fx.fixture_name}>
+                      {fx.fixture_name}
+                    </p>
                     {showLocation && (
                       <p className="text-xs text-gray-600 dark:text-gray-300 truncate">
                         {fx.project_name} · {fx.test_area}
@@ -224,18 +261,8 @@ export default function FixturePMTable({
                   )}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {fx.lifecycle_status && fx.lifecycle_status !== "production" && (
-                    <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${lifecycleBadgeClass(
-                        fx.lifecycle_status
-                      )}`}
-                    >
-                      {lifecycleLabel(fx.lifecycle_status)}
-                      {isOnHold(fx.lifecycle_status) && fx.hold_reason
-                        ? ` · ${holdReasonLabel(fx.hold_reason)}`
-                        : ""}
-                    </span>
-                  )}
+                  {fx.category && <Tag tone="teal">{fx.category}</Tag>}
+                  <LifecycleCell status={fx.lifecycle_status} holdReason={fx.hold_reason} />
                   {fx.production_line && <Tag tone="blue">{fx.production_line}</Tag>}
                   {fx.manufacturer && <Tag>{fx.manufacturer}</Tag>}
                 </div>

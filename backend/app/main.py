@@ -58,7 +58,7 @@ def ensure_project_documents_columns():
 
 
 def ensure_fixture_descriptor_columns():
-    """Backward-compatible migration for fixture manufacturer / production line / lifecycle."""
+    """Backward-compatible migration for fixture manufacturer / production line / lifecycle / category."""
     _add_missing_columns(
         "fixtures",
         {
@@ -66,8 +66,79 @@ def ensure_fixture_descriptor_columns():
             "production_line": "VARCHAR(50)",
             "lifecycle_status": "VARCHAR(20) NOT NULL DEFAULT 'production'",
             "hold_reason": "VARCHAR(20)",
+            "category": "VARCHAR(40)",
         },
     )
+    # Widen name/serial — long project names were clipped (e.g. "Zebra Beac_…" missing the h).
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE fixtures ALTER COLUMN fixture_name TYPE VARCHAR(150)"))
+            conn.execute(
+                text("ALTER TABLE fixtures ALTER COLUMN fixture_serial_number TYPE VARCHAR(100)")
+            )
+    except Exception:
+        pass
+
+
+def _fixture_name_stem(test_area: str) -> str:
+    area = (test_area or "").strip()
+    if "_" not in area:
+        return area
+    prefix, suffix = area.rsplit("_", 1)
+    if suffix in ("Agora", "Mobo") and prefix:
+        return prefix
+    return area
+
+
+def repair_truncated_fixture_names():
+    """Rebuild Project_[Stem_Category|TestArea]_NN names clipped by an old short VARCHAR."""
+    import re
+
+    from . import models
+    from .database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        updated = 0
+        for fx in db.query(models.Fixture).all():
+            project = (fx.project_name or "").strip()
+            area = (fx.test_area or "").strip()
+            name = (fx.fixture_name or "").strip()
+            category = (getattr(fx, "category", None) or "").strip()
+            if not project or not area or not name:
+                continue
+            # Soft-fill category from compound test areas (FBT_Agora → Agora) when missing.
+            if not category and "_" in area:
+                _, maybe = area.rsplit("_", 1)
+                if maybe in ("Agora", "Mobo"):
+                    category = maybe
+                    fx.category = category
+                    updated += 1
+            match = re.search(r"_(\d+)$", name)
+            if not match:
+                continue
+            number = match.group(1)
+            if category:
+                stem = _fixture_name_stem(area)
+                correct = f"{project}_{stem}_{category}_{number}"
+                expected_tail = f"_{stem}_{category}_{number}"
+            else:
+                correct = f"{project}_{area}_{number}"
+                expected_tail = f"_{area}_{number}"
+            if not name.endswith(expected_tail):
+                continue
+            if name == correct or len(correct) > 150:
+                continue
+            # Truncated / mangled prefix of the same naming pattern.
+            if len(name) < len(correct) or not name.startswith(project):
+                fx.fixture_name = correct
+                updated += 1
+        if updated:
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
 
 
 def _add_missing_columns(table: str, definitions: dict[str, str]):
@@ -348,6 +419,7 @@ def run_startup_migrations():
             Base.metadata.create_all(bind=engine)
             ensure_project_documents_columns()
             ensure_fixture_descriptor_columns()
+            repair_truncated_fixture_names()
             ensure_pm_workflow_columns()
             ensure_super_admin_columns()
             ensure_ic_programming()

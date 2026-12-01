@@ -1,5 +1,6 @@
 export const MAINTENANCE_PROJECTS_URL = "/dashboard/maintenance";
 export const MAINTENANCE_DASHBOARD_URL = "/dashboard/maintenance/dashboard";
+export const FIXTURES_HUB_URL = "/dashboard/fixtures";
 export const FIXTURE_MAINTENANCE_TITLE = "Fixture Maintenance";
 
 export function testAreaUrl(project) {

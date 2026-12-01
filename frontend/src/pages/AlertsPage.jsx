@@ -131,7 +131,7 @@ export default function AlertsPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Low Stock Alert" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Low Stock" onBack={() => navigate("/dashboard")} />
 
       {/* FILTERS */}
       <div className="mx-auto mb-6 max-w-6xl px-4 sm:px-6">

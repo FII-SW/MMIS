@@ -206,6 +206,7 @@ export default function AssignmentsTab() {
   const [selected, setSelected] = useState(() => new Set());
   const [lastClicked, setLastClicked] = useState(null);
   const [assignTo, setAssignTo] = useState("");
+  const [replaceRange, setReplaceRange] = useState(false);
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -291,6 +292,12 @@ export default function AssignmentsTab() {
     ? selectedFixtures.filter((f) => f.pm_assigned_employee_id === assignee.employee_id).length
     : 0;
 
+  /** Fixtures this person already owns inside the current project / test-area scope (name order). */
+  const assigneeScopeFixtures = useMemo(() => {
+    if (!assignee) return [];
+    return scope.filter((f) => f.pm_assigned_employee_id === assignee.employee_id);
+  }, [assignee, scope]);
+
   const changeScope = (nextProject, nextTestArea) => {
     setProject(nextProject);
     setTestArea(nextTestArea);
@@ -306,6 +313,22 @@ export default function AssignmentsTab() {
       rangeIds.forEach((id) => next.add(id));
       return next;
     });
+  };
+
+  /** Load someone's existing assignment in this area into From / To so you can widen or shrink it. */
+  const loadAssigneeRangeForEdit = () => {
+    if (!assigneeScopeFixtures.length) return;
+    const first = assigneeScopeFixtures[0];
+    const last = assigneeScopeFixtures[assigneeScopeFixtures.length - 1];
+    setRangeFrom(String(first.fixture_id));
+    setRangeTo(String(last.fixture_id));
+    setSelected(new Set(assigneeScopeFixtures.map((f) => f.fixture_id)));
+    setLastClicked(last.fixture_id);
+    setAssigneeFilter(String(assignee.employee_id));
+    setPage(1);
+    setSuccess(
+      `Loaded ${assigneeScopeFixtures.length} fixture(s) for ${assignee.employee_username}: ${first.fixture_name} → ${last.fixture_name}. Change From/To if needed, then Assign again.`
+    );
   };
 
   const selectAllInScope = () => setSelected(new Set(scope.map((f) => f.fixture_id)));
@@ -341,6 +364,21 @@ export default function AssignmentsTab() {
     setError("");
     setSuccess("");
     try {
+      let released = 0;
+      // When editing a range: unassign their fixtures in this area that are outside the new selection.
+      if (employeeId != null && replaceRange && assignee) {
+        const keep = selected;
+        const drop = assigneeScopeFixtures
+          .filter((f) => !keep.has(f.fixture_id))
+          .map((f) => f.fixture_id);
+        if (drop.length) {
+          const dropRes = await API.put("/maintenance/fixtures/pm-assignment", {
+            fixture_ids: drop,
+            employee_id: null,
+          });
+          released = dropRes.data?.updated || 0;
+        }
+      }
       const res = await API.put("/maintenance/fixtures/pm-assignment", {
         fixture_ids: [...selected],
         employee_id: employeeId,
@@ -349,15 +387,18 @@ export default function AssignmentsTab() {
       const told = notified
         ? ` ${name} has been notified in MMIS${emailed ? " and by email" : ""} and will see them under Fixture Maintenance → My PMs.`
         : "";
+      const releasedNote = released ? ` Released ${released} outside the new range.` : "";
       setSuccess(
-        updated === 0
+        updated === 0 && !released
           ? "Nothing changed. Those fixtures already had that assignment."
           : name
-            ? `Assigned ${updated} fixture(s) to ${name}.${told}`
+            ? `Assigned ${updated} fixture(s) to ${name}.${releasedNote}${told} Change From/To and Assign again anytime to edit the range.`
             : `Removed the assignee from ${updated} fixture(s). Anyone who had them was notified.`
       );
+      // Keep From/To + person so the range can be edited immediately after assign.
       setSelected(new Set());
       setLastClicked(null);
+      setReplaceRange(false);
       await load();
     } catch (err) {
       setError(apiErrorMessage(err, "Could not save the assignment."));
@@ -473,6 +514,12 @@ export default function AssignmentsTab() {
                 Select all {scope.length}
               </button>
             </div>
+            {rangeIds.length > 0 && (
+              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+                Current range covers <b>{rangeIds.length}</b> fixture{rangeIds.length === 1 ? "" : "s"} in this area.
+                Change From/To anytime, click Select, then Assign to update.
+              </p>
+            )}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
               You can also tick fixtures in the table below. Hold Shift and click to tick everything between two rows.
             </p>
@@ -488,7 +535,42 @@ export default function AssignmentsTab() {
             <PersonPicker users={users} value={assignTo} onChange={setAssignTo} />
           </div>
           {assignee ? (
-            <UserInfoCard user={assignee} fixtures={fixtures} />
+            <>
+              <UserInfoCard user={assignee} fixtures={fixtures} />
+              {assigneeScopeFixtures.length > 0 ? (
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                  <p className="text-sm text-amber-950 dark:text-amber-100">
+                    Already has <b>{assigneeScopeFixtures.length}</b> fixture
+                    {assigneeScopeFixtures.length === 1 ? "" : "s"} in this project / test area:{" "}
+                    <b>{assigneeScopeFixtures[0].fixture_name}</b>
+                    {assigneeScopeFixtures.length > 1 && (
+                      <>
+                        {" "}
+                        → <b>{assigneeScopeFixtures[assigneeScopeFixtures.length - 1].fixture_name}</b>
+                      </>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    className={`${BUTTON_SECONDARY} mt-2`}
+                    onClick={() => {
+                      loadAssigneeRangeForEdit();
+                      setReplaceRange(true);
+                    }}
+                  >
+                    Edit their range
+                  </button>
+                  <p className="mt-1.5 text-[11px] text-amber-800/80 dark:text-amber-200/80">
+                    Loads From/To to their current block. Change the range, Select, then Assign. Turn on “Replace
+                    range” to unassign fixtures that fall outside the new From–To.
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                  No fixtures for this person in the project / test area above yet — pick a range and Assign.
+                </p>
+              )}
+            </>
           ) : (
             <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
               Their badge, designation, shift, email and current PM fixtures will show here.
@@ -516,27 +598,43 @@ export default function AssignmentsTab() {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {selected.size > 0 && (
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            {assignee && assigneeScopeFixtures.length > 0 && selected.size > 0 && (
+              <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={replaceRange}
+                  onChange={(e) => setReplaceRange(e.target.checked)}
+                />
+                Replace their range in this area (unassign fixtures outside selection)
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {selected.size > 0 && (
+                <button
+                  type="button"
+                  className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+                  onClick={() => setSelected(new Set())}
+                >
+                  Clear selection
+                </button>
+              )}
+              <button type="button" className={BUTTON_SECONDARY} disabled={saving || !selected.size} onClick={() => save(null)}>
+                Unassign
+              </button>
               <button
                 type="button"
-                className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                onClick={() => setSelected(new Set())}
+                className={BUTTON_PRIMARY}
+                disabled={saving || !selected.size || !assignee}
+                onClick={() => save(assignee.employee_id)}
               >
-                Clear selection
+                {saving
+                  ? "Saving…"
+                  : assignee
+                    ? `${replaceRange ? "Update range · " : ""}Assign ${selected.size || ""} to ${assignee.employee_username}`
+                    : "Assign"}
               </button>
-            )}
-            <button type="button" className={BUTTON_SECONDARY} disabled={saving || !selected.size} onClick={() => save(null)}>
-              Unassign
-            </button>
-            <button
-              type="button"
-              className={BUTTON_PRIMARY}
-              disabled={saving || !selected.size || !assignee}
-              onClick={() => save(assignee.employee_id)}
-            >
-              {saving ? "Saving…" : assignee ? `Assign ${selected.size || ""} to ${assignee.employee_username}` : "Assign"}
-            </button>
+            </div>
           </div>
         </div>
       </div>

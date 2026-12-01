@@ -62,18 +62,27 @@ export default function Layout({ children }) {
             { path: "/dashboard/return", label: "Return" },
           ]),
       ...(isAdmin ? [{ path: "/dashboard/restock", label: "Restock" }] : []),
-      { path: "/dashboard/alerts", label: "Low Stock Alerts" },
+      { path: "/dashboard/alerts", label: "Low Stock" },
       { path: "/dashboard/reports", label: "Reports" },
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
       {
-        path: "/dashboard/maintenance",
+        path: isAdmin ? "/dashboard/fixtures" : "/dashboard/maintenance",
         label: "Fixture Maintenance",
         children: [
+          ...(isAdmin
+            ? [
+                {
+                  path: "/dashboard/fixtures",
+                  label: "Fixtures",
+                  match: ["/dashboard/fixtures"],
+                },
+              ]
+            : []),
           {
             path: "/dashboard/maintenance",
-            label: "Fixtures",
+            label: isAdmin ? "PM by project" : "Fixtures",
             match: [
               "/dashboard/maintenance/test-area",
               "/dashboard/maintenance/work",

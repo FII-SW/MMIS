@@ -145,6 +145,7 @@ export default function FixtureDetailsPanel({ fixture, onUpdated }) {
           <Field label="Fixture Name" value={fixture.fixture_name} />
           <Field label="Project Name" value={fixture.project_name} />
           <Field label="Test Area" value={fixture.test_area} />
+          <Field label="Category" value={fixture.category || "—"} />
           {editing ? (
             <>
               <label>

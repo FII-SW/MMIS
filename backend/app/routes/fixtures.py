@@ -14,6 +14,14 @@ from ..utils.fixture_lifecycle import (
     normalize_hold_reason,
     normalize_lifecycle_status,
 )
+from ..utils.fixture_categories import (
+    DEFAULT_CATEGORIES as BUILTIN_FIXTURE_CATEGORIES,
+    add_category,
+    is_default_category,
+    list_all_category_options,
+    list_catalog_categories,
+    remove_category,
+)
 from ..utils.inventory_rules import (
     IC_PROGRAMMING_LEGACY_NAME,
     IC_PROGRAMMING_PROJECT,
@@ -63,7 +71,7 @@ def filter_fixtures(
 
 @router.get("/descriptor-options")
 def fixture_descriptor_options(db: Session = Depends(get_db)):
-    """Distinct manufacturers and production lines already in use, for form suggestions."""
+    """Distinct manufacturers, lines, and naming categories for form suggestions."""
     def distinct_values(column):
         rows = db.query(column).filter(column.isnot(None), column != "").distinct().all()
         return sorted({row[0].strip() for row in rows if row[0] and row[0].strip()}, key=str.lower)
@@ -71,6 +79,51 @@ def fixture_descriptor_options(db: Session = Depends(get_db)):
     return {
         "manufacturers": distinct_values(models.Fixture.manufacturer),
         "production_lines": distinct_values(models.Fixture.production_line),
+        "categories": list_all_category_options(db),
+        "catalog_categories": list_catalog_categories(db),
+        "builtin_categories": list(BUILTIN_FIXTURE_CATEGORIES),
+    }
+
+
+@router.get("/categories")
+def list_fixture_categories(db: Session = Depends(get_db)):
+    """Shared naming categories (defaults + ones added in the UI)."""
+    return {
+        "categories": list_catalog_categories(db),
+        "builtin": list(BUILTIN_FIXTURE_CATEGORIES),
+        "all_options": list_all_category_options(db),
+    }
+
+
+@router.post("/categories")
+def create_fixture_category(payload: dict, request: Request, db: Session = Depends(get_db)):
+    """Add a naming category so it appears for everyone on New/Edit Fixture."""
+    admin = require_admin(request)
+    employee_id = employee_id_from_token(admin)
+    name = add_category(db, payload.get("name") if isinstance(payload, dict) else None, employee_id)
+    log_action(db, admin, "create", "fixture_category", None, f"Added fixture category {name}")
+    db.commit()
+    return {
+        "name": name,
+        "categories": list_catalog_categories(db),
+        "all_options": list_all_category_options(db),
+    }
+
+
+@router.delete("/categories/{name}")
+def delete_fixture_category(name: str, request: Request, db: Session = Depends(get_db)):
+    """Remove a custom category from the shared list (does not rename existing fixtures)."""
+    admin = require_admin(request)
+    employee_id = employee_id_from_token(admin)
+    if is_default_category(name):
+        raise HTTPException(status_code=400, detail="Built-in categories cannot be removed.")
+    removed = remove_category(db, name, employee_id)
+    log_action(db, admin, "delete", "fixture_category", None, f"Removed fixture category {removed}")
+    db.commit()
+    return {
+        "name": removed,
+        "categories": list_catalog_categories(db),
+        "all_options": list_all_category_options(db),
     }
 
 
@@ -227,13 +280,15 @@ def update_fixture(fixture_id: int, fixture: schemas.FixtureBase, request: Reque
     db_fixture = db.query(models.Fixture).filter(models.Fixture.fixture_id == fixture_id).first()
     if not db_fixture:
         raise HTTPException(status_code=404, detail="Fixture not found")
-    
-    # Only fields the client sent are updated, so older clients don't blank newer columns
+
+    # Only fields the client sent are updated, so older clients don't blank newer columns.
+    # asset_tag / serial use "" not NULL — older DBs still have NOT NULL on those columns.
     update_data = fixture.dict(exclude_unset=True)
+    descriptor_keys = ("manufacturer", "production_line", "asset_tag", "fixture_serial_number", "category")
     values = {}
     for key, value in update_data.items():
-        if key in ("manufacturer", "production_line", "asset_tag", "fixture_serial_number"):
-            values[key] = (value or "").strip() or None
+        if key in descriptor_keys:
+            values[key] = _normalize_descriptor_value(key, value)
         elif key in ("lifecycle_status", "hold_reason"):
             continue
         else:
@@ -252,6 +307,25 @@ def update_fixture(fixture_id: int, fixture: schemas.FixtureBase, request: Reque
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    # Guard against oversize values (DB columns are short VARCHAR).
+    limits = {
+        "fixture_name": 150,
+        "test_area": 20,
+        "project_name": 100,
+        "category": 40,
+        "asset_tag": 50,
+        "fixture_serial_number": 100,
+        "manufacturer": 100,
+        "production_line": 50,
+    }
+    for key, limit in limits.items():
+        if key in values and isinstance(values[key], str) and len(values[key]) > limit:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{key.replace('_', ' ').title()} is too long (max {limit} characters).",
+            )
+
     changes = changed_fields(db_fixture, values)
     if changes:
         log_action(
@@ -260,8 +334,13 @@ def update_fixture(fixture_id: int, fixture: schemas.FixtureBase, request: Reque
         )
     for key, value in values.items():
         setattr(db_fixture, key, value)
-    
-    db.commit()
+
+    try:
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        message = str(exc.orig if getattr(exc, "orig", None) else exc)
+        raise HTTPException(status_code=500, detail=f"Could not update fixture: {message}") from None
     db.refresh(db_fixture)
     return db_fixture
 
@@ -275,8 +354,8 @@ def add_fixture(data: dict, request: Request, db: Session = Depends(get_db)):
     # Create FixtureBase from the data (excluding employee_id)
     # Convert None to empty string for optional fields
     fixture_data = {k: (v if v is not None else "") for k, v in data.items() if k != "employee_id"}
-    for key in ("manufacturer", "production_line", "asset_tag", "fixture_serial_number"):
-        fixture_data[key] = str(fixture_data.get(key) or "").strip() or None
+    for key in ("manufacturer", "production_line", "asset_tag", "fixture_serial_number", "category"):
+        fixture_data[key] = _normalize_descriptor_value(key, fixture_data.get(key))
     try:
         status = normalize_lifecycle_status(fixture_data.get("lifecycle_status") or LIFECYCLE_PRODUCTION)
         fixture_data["lifecycle_status"] = status

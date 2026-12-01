@@ -30,11 +30,13 @@ class Fixture(Base):
     __tablename__ = "fixtures"
 
     fixture_id = Column(Integer, primary_key=True, index=True)
-    fixture_name = Column(String(100), nullable=False)
+    fixture_name = Column(String(150), nullable=False)
     test_area = Column(String(20), nullable=False)
     project_name = Column(String(100), nullable=False)
+    # Naming token after test-area stem, e.g. V3AD / V2Ah / Agora → Bondi Beach_FBT_V3AD_01
+    category = Column(String(40), nullable=True)
     asset_tag = Column(String(50), nullable=True)
-    fixture_serial_number = Column(String(50), nullable=True)
+    fixture_serial_number = Column(String(100), nullable=True)
     manufacturer = Column(String(100), nullable=True)
     production_line = Column(String(50), nullable=True)
     # production | on_hold | development — On Hold is excluded from PM overdue

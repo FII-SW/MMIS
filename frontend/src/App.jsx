@@ -35,6 +35,7 @@ import MaintenanceProjectsPage from "./pages/MaintenanceProjectsPage";
 import MaintenanceTestAreaPage from "./pages/MaintenanceTestAreaPage";
 import MaintenanceWorkPage from "./pages/MaintenanceWorkPage";
 import MaintenanceFixtureDetailPage from "./pages/MaintenanceFixtureDetailPage";
+import FixturesPage from "./pages/FixturesPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import HowItWorksPage from "./pages/HowItWorksPage";
 import SuperAdminPage from "./pages/SuperAdminPage";
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="/dashboard/servers/test-area" element={withLayout(EVERYONE, <ServersTestAreaPage />)} />
         <Route path="/dashboard/servers/list" element={withLayout(EVERYONE, <ServersListPage />)} />
         <Route path="/dashboard/how-it-works" element={withLayout(EVERYONE, <HowItWorksPage />)} />
+        <Route path="/dashboard/fixtures" element={withLayout(["admin"], <FixturesPage />)} />
         <Route path="/dashboard/maintenance" element={withLayout(EVERYONE, <MaintenanceProjectsPage />)} />
         <Route path="/dashboard/maintenance/dashboard" element={withLayout(EVERYONE, <MaintenancePage />)} />
         <Route path="/dashboard/maintenance/projects" element={<Navigate to="/dashboard/maintenance" replace />} />

@@ -590,17 +590,17 @@ export const HELP_ARTICLES = [
   },
   {
     id: "low-stock-alerts",
-    title: "Low Stock Alerts",
+    title: "Low Stock",
     icon: "⚠️",
     category: "Reports & Alerts",
     summary: "Find items below minimum quantity by project and test area.",
     steps: [
-      "Open Low Stock Alerts from the sidebar.",
+      "Open Low Stock from the sidebar.",
       "Filter by project, test area, or search by item name.",
       "Predefined test areas appear even when no items are currently low.",
       "Use this page to prioritize restocking before production runs out.",
     ],
-    links: [{ label: "Open Low Stock Alerts", path: "/dashboard/alerts" }],
+    links: [{ label: "Open Low Stock", path: "/dashboard/alerts" }],
     keywords: ["low stock", "alert", "minimum", "filter"],
     routes: ["/dashboard/alerts"],
   },
@@ -1019,7 +1019,7 @@ export function getPageContextLabel(pathname) {
   if (pathname.startsWith("/dashboard/restock/test-area")) return "Restock — Test Area";
   if (pathname.startsWith("/dashboard/restock/project")) return "Restock — Project";
   if (pathname.startsWith("/dashboard/restock")) return "Restock";
-  if (pathname.startsWith("/dashboard/alerts")) return "Low Stock Alerts";
+  if (pathname.startsWith("/dashboard/alerts")) return "Low Stock";
   if (pathname.startsWith("/dashboard/reports/customized")) return "Reports — Customized";
   if (pathname.startsWith("/dashboard/reports/preventive-maintenance")) return "Reports — Preventive Maintenance";
   if (pathname.startsWith("/dashboard/reports")) return "Reports";

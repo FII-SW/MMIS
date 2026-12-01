@@ -1,19 +1,36 @@
 /**
- * Detect missing numbers in Project_TestArea_NN fixture naming
- * (e.g. Bondi Beach_FBT_Mobo_01 … _05 with _03 missing).
+ * Detect missing numbers in Project_[Stem_Category|TestArea]_NN fixture naming
+ * (e.g. Bondi Beach_FBT_Mobo_01 … _05 with _03 missing,
+ *  or Bondi Beach_FBT_V3AD_01).
  */
 
-export function extractFixtureSequenceNumber(fixtureName, projectName, testArea) {
+import { parseFixtureNameParts, testAreaNameStem } from "./fixtureNaming";
+
+export function extractFixtureSequenceNumber(fixtureName, projectName, testArea, category = "") {
   const name = String(fixtureName || "").trim();
   if (!name) return null;
 
   const project = String(projectName || "").trim();
   const area = String(testArea || "").trim();
   if (project && area) {
+    const parsed = parseFixtureNameParts(name, project, area, category);
+    if (parsed.fixtureNumber && /^\d+/.test(parsed.fixtureNumber)) {
+      return Number(String(parsed.fixtureNumber).match(/^(\d+)/)[1]);
+    }
+
     const prefix = `${project}_${area}_`;
     if (name.startsWith(prefix)) {
       const match = name.slice(prefix.length).match(/^(\d+)/);
       if (match) return Number(match[1]);
+    }
+
+    const stem = testAreaNameStem(area);
+    if (stem && stem !== area) {
+      const stemPrefix = `${project}_${stem}_`;
+      if (name.startsWith(stemPrefix)) {
+        const match = name.slice(stemPrefix.length).match(/(?:.+_)?(\d+)/);
+        if (match) return Number(match[1]);
+      }
     }
   }
 
@@ -37,7 +54,8 @@ export function findFixtureSequenceGaps(fixtures, projectName, testArea) {
     const n = extractFixtureSequenceNumber(
       fx.fixture_name,
       projectName || fx.project_name,
-      testArea || fx.test_area
+      testArea || fx.test_area,
+      fx.category
     );
     if (n == null || !Number.isFinite(n) || n < 1) return;
     numbers.push(n);
