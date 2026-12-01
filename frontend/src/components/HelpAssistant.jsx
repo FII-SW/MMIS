@@ -234,10 +234,46 @@ function GuideDetail({ article, selectedBranchId, onSelectBranch, onBack, onNavi
   );
 }
 
+const HELP_FAB_POS_KEY = "mmis_help_fab_pos";
+const HELP_FAB_SIZE = 56;
+const HELP_FAB_MARGIN = 8;
+
+function defaultHelpFabPos() {
+  if (typeof window === "undefined") return { x: 24, y: 24 };
+  return {
+    x: Math.max(HELP_FAB_MARGIN, window.innerWidth - HELP_FAB_SIZE - 24),
+    y: Math.max(HELP_FAB_MARGIN, window.innerHeight - HELP_FAB_SIZE - 24),
+  };
+}
+
+function clampHelpFabPos(x, y) {
+  if (typeof window === "undefined") return { x, y };
+  const maxX = Math.max(HELP_FAB_MARGIN, window.innerWidth - HELP_FAB_SIZE - HELP_FAB_MARGIN);
+  const maxY = Math.max(HELP_FAB_MARGIN, window.innerHeight - HELP_FAB_SIZE - HELP_FAB_MARGIN);
+  return {
+    x: Math.max(HELP_FAB_MARGIN, Math.min(maxX, x)),
+    y: Math.max(HELP_FAB_MARGIN, Math.min(maxY, y)),
+  };
+}
+
+function loadHelpFabPos() {
+  try {
+    const raw = localStorage.getItem(HELP_FAB_POS_KEY);
+    if (!raw) return defaultHelpFabPos();
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.x !== "number" || typeof parsed?.y !== "number") return defaultHelpFabPos();
+    return clampHelpFabPos(parsed.x, parsed.y);
+  } catch {
+    return defaultHelpFabPos();
+  }
+}
+
 export default function HelpAssistant() {
   const location = useLocation();
   const navigate = useNavigate();
   const inputRef = useRef(null);
+  const dragRef = useRef({ active: false, moved: false, offsetX: 0, offsetY: 0 });
+  const fabPosRef = useRef(null);
 
   const [open, setOpen] = useState(false);
   const [view, setView] = useState("home");
@@ -245,6 +281,9 @@ export default function HelpAssistant() {
   const [selectedId, setSelectedId] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [fabPos, setFabPos] = useState(loadHelpFabPos);
+  const [dragging, setDragging] = useState(false);
+  fabPosRef.current = fabPos;
 
   const role = getRole();
   const pageLabel = getPageContextLabel(location.pathname);
@@ -282,12 +321,104 @@ export default function HelpAssistant() {
   }, [open]);
 
   useEffect(() => {
+    const onResize = () => setFabPos((prev) => clampHelpFabPos(prev.x, prev.y));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
     setView("home");
     setSelectedId(null);
     setSelectedBranchId(null);
     setQuery("");
     setMessages([]);
   }, [location.pathname]);
+
+  const saveFabPos = (pos) => {
+    const next = clampHelpFabPos(pos.x, pos.y);
+    setFabPos(next);
+    try {
+      localStorage.setItem(HELP_FAB_POS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+  };
+
+  const onFabPointerDown = (e) => {
+    if (e.button != null && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - fabPos.x,
+      offsetY: e.clientY - fabPos.y,
+    };
+    setDragging(true);
+  };
+
+  const onFabPointerMove = (e) => {
+    if (!dragRef.current.active) return;
+    if (
+      !dragRef.current.moved &&
+      Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 6
+    ) {
+      dragRef.current.moved = true;
+    }
+    const next = clampHelpFabPos(
+      e.clientX - dragRef.current.offsetX,
+      e.clientY - dragRef.current.offsetY
+    );
+    fabPosRef.current = next;
+    setFabPos(next);
+  };
+
+  const onFabPointerUp = (e) => {
+    if (!dragRef.current.active) return;
+    const moved = dragRef.current.moved;
+    dragRef.current.active = false;
+    setDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    if (moved) {
+      saveFabPos(fabPosRef.current || fabPos);
+      return;
+    }
+    setOpen((v) => !v);
+    if (!open) setTimeout(() => inputRef.current?.focus(), 100);
+  };
+
+  // Prefer panel above the FAB; flip below / shift horizontally near edges.
+  const panelStyle = (() => {
+    const panelWidth = Math.min(
+      typeof window !== "undefined" ? window.innerWidth - 16 : 352,
+      typeof window !== "undefined" && window.innerWidth >= 640 ? 416 : 352
+    );
+    const gap = 12;
+    const spaceAbove = fabPos.y;
+    const placeAbove = spaceAbove > 280;
+    let left = fabPos.x + HELP_FAB_SIZE - panelWidth;
+    left = Math.max(
+      HELP_FAB_MARGIN,
+      Math.min(left, (typeof window !== "undefined" ? window.innerWidth : panelWidth) - panelWidth - HELP_FAB_MARGIN)
+    );
+    if (placeAbove) {
+      return {
+        left,
+        bottom: Math.max(HELP_FAB_MARGIN, (typeof window !== "undefined" ? window.innerHeight : 0) - fabPos.y + gap),
+        top: "auto",
+      };
+    }
+    return {
+      left,
+      top: fabPos.y + HELP_FAB_SIZE + gap,
+      bottom: "auto",
+    };
+  })();
 
   const resetToHome = () => {
     setView("home");
@@ -357,14 +488,20 @@ export default function HelpAssistant() {
     <>
       <button
         type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-          if (!open) setTimeout(() => inputRef.current?.focus(), 100);
+        onPointerDown={onFabPointerDown}
+        onPointerMove={onFabPointerMove}
+        onPointerUp={onFabPointerUp}
+        onPointerCancel={() => {
+          dragRef.current.active = false;
+          setDragging(false);
         }}
-        className="fixed bottom-6 right-6 z-[100] flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-xl font-bold text-white shadow-lg ring-4 ring-blue-600/20 hover:bg-blue-700 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+        className={`fixed z-[100] flex h-14 w-14 touch-none items-center justify-center rounded-full bg-blue-600 text-xl font-bold text-white shadow-lg ring-4 ring-blue-600/20 hover:bg-blue-700 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 dark:focus:ring-offset-gray-900 ${
+          dragging ? "cursor-grabbing scale-105" : "cursor-grab"
+        }`}
+        style={{ left: fabPos.x, top: fabPos.y }}
         aria-expanded={open}
         aria-controls="mmis-help-panel"
-        title="MMIS Help"
+        title="MMIS Help — drag to move, click to open"
       >
         <span aria-hidden="true">?</span>
       </button>
@@ -374,8 +511,8 @@ export default function HelpAssistant() {
           id="mmis-help-panel"
           role="dialog"
           aria-label="MMIS Help Assistant"
-          className="fixed bottom-24 right-6 z-[100] flex w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:w-[min(100vw-2rem,26rem)] dark:border-gray-700 dark:bg-gray-800"
-          style={{ maxHeight: "min(78vh, 36rem)" }}
+          className="fixed z-[100] flex w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:w-[min(100vw-2rem,26rem)] dark:border-gray-700 dark:bg-gray-800"
+          style={{ maxHeight: "min(78vh, 36rem)", ...panelStyle }}
         >
           {/* Header */}
           <div className="shrink-0 border-b border-blue-700 bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-3 text-white">

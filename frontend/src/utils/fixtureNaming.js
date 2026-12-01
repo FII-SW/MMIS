@@ -44,7 +44,7 @@ export function defaultCategoryForTestArea(testArea) {
   return "";
 }
 
-/** True when this test area expects a category in the fixture name (FBT_*/ICT_*/BSI_*). */
+/** True when this test area expects a category in the fixture name (FBT / ICT / BSI compound areas). */
 export function categoryRequiredForTestArea(testArea) {
   return Boolean(defaultCategoryForTestArea(testArea));
 }

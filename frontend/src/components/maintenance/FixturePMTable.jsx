@@ -116,8 +116,15 @@ export default function FixturePMTable({
   sortDir,
   onSort,
   onOpen,
+  selectable = false,
+  selectedIds = null,
+  onToggleSelect,
+  onToggleSelectAll,
 }) {
   const sortProps = { sortKey, sortDir, onSort };
+  const selected = selectedIds || new Set();
+  const allSelected = selectable && fixtures.length > 0 && fixtures.every((fx) => selected.has(fx.fixture_id));
+  const someSelected = selectable && fixtures.some((fx) => selected.has(fx.fixture_id));
 
   return (
     <div className="overflow-hidden rounded-xl border bg-white shadow-md dark:border-gray-700 dark:bg-gray-800">
@@ -125,6 +132,20 @@ export default function FixturePMTable({
         <table className="min-w-full text-sm">
           <thead className="bg-gray-50 border-b dark:bg-gray-900/60 dark:border-gray-700">
             <tr>
+              {selectable && (
+                <th scope="col" className="w-10 px-2 py-3">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someSelected && !allSelected;
+                    }}
+                    onChange={(e) => onToggleSelectAll?.(e.target.checked)}
+                    aria-label="Select all fixtures on this page"
+                    className="h-4 w-4 rounded border-gray-300"
+                  />
+                </th>
+              )}
               <SortHeader label="PM" column="urgency" {...sortProps} className="w-36" />
               <SortHeader label="Fixture" column="name" {...sortProps} />
               <SortHeader label="Category" column="category" {...sortProps} className="w-24" />
@@ -150,14 +171,31 @@ export default function FixturePMTable({
               const { pm } = fx;
               const meta = pm.state ? PM_STATE_META[pm.state] : null;
               const life = fx.lifecycle_status || "production";
+              const isSelected = selected.has(fx.fixture_id);
               return (
                 <tr
                   key={fx.fixture_id}
                   onClick={() => onOpen(fx)}
                   className={`group cursor-pointer border-l-4 ${
                     ACCENT_BORDER[pm.state] || "border-l-transparent"
-                  } hover:bg-blue-50/60 dark:hover:bg-gray-700/50 transition-colors`}
+                  } hover:bg-blue-50/60 dark:hover:bg-gray-700/50 transition-colors ${
+                    isSelected ? "bg-blue-50/80 dark:bg-blue-950/30" : ""
+                  }`}
                 >
+                  {selectable && (
+                    <td
+                      className="px-2 py-2.5 align-top"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => onToggleSelect?.(fx.fixture_id)}
+                        aria-label={`Select ${fx.fixture_name}`}
+                        className="h-4 w-4 rounded border-gray-300"
+                      />
+                    </td>
+                  )}
                   <td className="px-3 py-2.5 align-top">
                     {meta ? (
                       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${meta.tile}`}>
@@ -236,12 +274,25 @@ export default function FixturePMTable({
         {fixtures.map((fx) => {
           const { pm } = fx;
           const meta = pm.state ? PM_STATE_META[pm.state] : null;
+          const isSelected = selected.has(fx.fixture_id);
           return (
             <li
               key={fx.fixture_id}
-              className={`border-l-4 ${ACCENT_BORDER[pm.state] || "border-l-transparent"} px-3 py-3`}
+              className={`border-l-4 ${ACCENT_BORDER[pm.state] || "border-l-transparent"} px-3 py-3 ${
+                isSelected ? "bg-blue-50/80 dark:bg-blue-950/30" : ""
+              }`}
             >
-              <button type="button" onClick={() => onOpen(fx)} className="w-full text-left">
+              <div className="mb-2 flex items-center gap-2">
+                {selectable && (
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => onToggleSelect?.(fx.fixture_id)}
+                    aria-label={`Select ${fx.fixture_name}`}
+                    className="h-4 w-4 rounded border-gray-300"
+                  />
+                )}
+                <button type="button" onClick={() => onOpen(fx)} className="min-w-0 flex-1 text-left">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="break-words font-semibold text-gray-900 dark:text-gray-100" title={fx.fixture_name}>
@@ -266,7 +317,8 @@ export default function FixturePMTable({
                   {fx.production_line && <Tag tone="blue">{fx.production_line}</Tag>}
                   {fx.manufacturer && <Tag>{fx.manufacturer}</Tag>}
                 </div>
-              </button>
+                </button>
+              </div>
               {pm.pm_types.length > 0 && (
                 <div className="mt-2 grid grid-cols-2 gap-1">
                   {pm.pm_types.map((type) => (

@@ -30,6 +30,14 @@ import {
 } from "../utils/fixtureSequence";
 import { LIFECYCLE_OPTIONS } from "../utils/fixtureLifecycle";
 import { PRODUCTION_LINE_FILTERS, productionLineMatchesFilter } from "../utils/productionLines";
+import { apiErrorMessage } from "../utils/apiError";
+
+const PAUSE_REASON_SUGGESTIONS = [
+  "Spare / not in use",
+  "Down for repair",
+  "Sent out for rework",
+  "Line not running",
+];
 
 const PAGE_SIZES = [25, 50, 100];
 const PM_TYPE_ORDER = Object.keys(PM_TYPE_LABELS);
@@ -129,6 +137,10 @@ export default function MaintenanceWorkPage() {
   const [pageSize, setPageSize] = useStickyState("mmis:pm-work:page-size", PAGE_SIZES[0]);
   const [bulkEditing, setBulkEditing] = useState(false);
   const [savedMessage, setSavedMessage] = useState("");
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [pauseBusy, setPauseBusy] = useState(false);
+  const [showBulkPause, setShowBulkPause] = useState(false);
+  const [bulkPauseReason, setBulkPauseReason] = useState("");
   const isAdmin = isAdminUser();
 
   const handleBulkSaved = async (updates) => {
@@ -163,6 +175,7 @@ export default function MaintenanceWorkPage() {
       .then((res) => {
         setFixtures(res.data?.fixtures || []);
         setSummary(res.data?.summary || null);
+        setSelectedIds(new Set());
       })
       .catch((err) => {
         console.error("Error loading fixtures:", err);
@@ -172,6 +185,14 @@ export default function MaintenanceWorkPage() {
       })
       .finally(() => setLoading(false));
   }, [project, testArea, allMode, navigate]);
+
+  const reloadFixtures = async () => {
+    const query = allMode ? { pm_only: true } : { project };
+    if (testArea) query.test_area = testArea;
+    const res = await API.get("/maintenance/overview", { params: query });
+    setFixtures(res.data?.fixtures || []);
+    setSummary(res.data?.summary || null);
+  };
 
   const setStateFilter = (value) => {
     const next = new URLSearchParams(params);
@@ -237,7 +258,85 @@ export default function MaintenanceWorkPage() {
 
   useEffect(() => {
     setPage(1);
+    setSelectedIds(new Set());
   }, [search, stateFilter, lifecycleFilter, lineFilter, categoryFilter, sortKey, sortDir, pageSize]);
+
+  const selectedPausedCount = useMemo(() => {
+    if (!selectedIds.size) return 0;
+    return fixtures.filter((fx) => selectedIds.has(fx.fixture_id) && (fx.pm_paused || fx.pm?.state === "paused"))
+      .length;
+  }, [fixtures, selectedIds]);
+
+  const selectedActiveCount = useMemo(() => {
+    if (!selectedIds.size) return 0;
+    return fixtures.filter(
+      (fx) => selectedIds.has(fx.fixture_id) && !(fx.pm_paused || fx.pm?.state === "paused")
+    ).length;
+  }, [fixtures, selectedIds]);
+
+  const toggleSelect = (fixtureId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(fixtureId)) next.delete(fixtureId);
+      else next.add(fixtureId);
+      return next;
+    });
+  };
+
+  const toggleSelectAllPage = (checked) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      pageFixtures.forEach((fx) => {
+        if (checked) next.add(fx.fixture_id);
+        else next.delete(fx.fixture_id);
+      });
+      return next;
+    });
+  };
+
+  const selectAllVisiblePaused = () => {
+    setSelectedIds(
+      new Set(
+        visibleFixtures
+          .filter((fx) => fx.pm_paused || fx.pm?.state === "paused")
+          .map((fx) => fx.fixture_id)
+      )
+    );
+  };
+
+  const bulkSetPause = async (paused, reason = null) => {
+    const ids = fixtures
+      .filter((fx) => {
+        if (!selectedIds.has(fx.fixture_id)) return false;
+        const isPaused = Boolean(fx.pm_paused || fx.pm?.state === "paused");
+        return paused ? !isPaused : isPaused;
+      })
+      .map((fx) => fx.fixture_id);
+    if (!ids.length) return;
+    setPauseBusy(true);
+    setError("");
+    try {
+      const res = await API.put("/maintenance/fixtures/pm-pause", {
+        fixture_ids: ids,
+        paused,
+        reason: paused ? reason : null,
+      });
+      const updated = res.data?.updated || 0;
+      setSavedMessage(
+        paused
+          ? `Paused PM on ${updated} fixture${updated === 1 ? "" : "s"}.`
+          : `Resumed PM on ${updated} fixture${updated === 1 ? "" : "s"}.`
+      );
+      setSelectedIds(new Set());
+      setShowBulkPause(false);
+      setBulkPauseReason("");
+      await reloadFixtures();
+    } catch (err) {
+      setError(apiErrorMessage(err, paused ? "Could not pause PM." : "Could not resume PM."));
+    } finally {
+      setPauseBusy(false);
+    }
+  };
 
   const pageCount = Math.max(1, Math.ceil(visibleFixtures.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -566,6 +665,116 @@ export default function MaintenanceWorkPage() {
           </div>
         ) : (
           <>
+            {isAdmin && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900/40">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      Bulk pause / resume PM
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {stateFilter === "paused"
+                        ? "Select paused fixtures below, then resume several at once."
+                        : "Check fixtures in the list, then pause or resume PM together."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {stateFilter === "paused" && (
+                      <button
+                        type="button"
+                        onClick={selectAllVisiblePaused}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-200"
+                      >
+                        Select all paused ({visibleFixtures.filter((fx) => fx.pm_paused || fx.pm?.state === "paused").length})
+                      </button>
+                    )}
+                    {selectedIds.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIds(new Set())}
+                        className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300"
+                      >
+                        Clear selection ({selectedIds.size})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={pauseBusy || selectedPausedCount === 0}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Resume PM on ${selectedPausedCount} paused fixture${
+                              selectedPausedCount === 1 ? "" : "s"
+                            }? Their PM clocks will restart.`
+                          )
+                        ) {
+                          bulkSetPause(false);
+                        }
+                      }}
+                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {pauseBusy ? "Working…" : `▶ Resume selected${selectedPausedCount ? ` (${selectedPausedCount})` : ""}`}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pauseBusy || selectedActiveCount === 0}
+                      onClick={() => setShowBulkPause(true)}
+                      className="rounded-lg border border-slate-400 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-500 dark:bg-gray-800 dark:text-slate-100"
+                    >
+                      ⏸ Pause selected{selectedActiveCount ? ` (${selectedActiveCount})` : ""}
+                    </button>
+                  </div>
+                </div>
+                {showBulkPause && (
+                  <div className="mt-3 rounded-lg border border-slate-300 bg-white p-3 dark:border-slate-600 dark:bg-gray-800">
+                    <p className="mb-2 text-xs text-slate-600 dark:text-slate-300">
+                      Pause PM on {selectedActiveCount} fixture{selectedActiveCount === 1 ? "" : "s"} (reason required).
+                    </p>
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {PAUSE_REASON_SUGGESTIONS.map((text) => (
+                        <button
+                          key={text}
+                          type="button"
+                          onClick={() => setBulkPauseReason(text)}
+                          className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={bulkPauseReason}
+                      onChange={(e) => setBulkPauseReason(e.target.value)}
+                      maxLength={255}
+                      placeholder="Reason (required)"
+                      className="mb-2 w-full rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowBulkPause(false);
+                          setBulkPauseReason("");
+                        }}
+                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm dark:border-gray-600"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pauseBusy || !bulkPauseReason.trim()}
+                        onClick={() => bulkSetPause(true, bulkPauseReason.trim())}
+                        className="rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      >
+                        {pauseBusy ? "Pausing…" : "Pause PM"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <FixturePMTable
               fixtures={pageFixtures}
               pmTypes={pmTypeColumns}
@@ -574,6 +783,10 @@ export default function MaintenanceWorkPage() {
               sortDir={sortDir}
               onSort={handleSort}
               onOpen={openFixture}
+              selectable={isAdmin}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
+              onToggleSelectAll={toggleSelectAllPage}
             />
 
             <div className="flex flex-col items-center justify-between gap-2 text-sm text-gray-600 dark:text-gray-300 sm:flex-row">

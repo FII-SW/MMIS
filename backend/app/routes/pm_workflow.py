@@ -48,6 +48,12 @@ class PauseUpdate(BaseModel):
     reason: str | None = None
 
 
+class BulkPauseUpdate(BaseModel):
+    fixture_ids: list[int]
+    paused: bool
+    reason: str | None = None
+
+
 class IssueResolve(BaseModel):
     note: str
 
@@ -83,6 +89,30 @@ def _audit(db: Session, pm_id: int, action: str, employee_id: int, details: dict
 
 # ---------------- Pause / resume PM ----------------
 
+def _apply_pm_pause(fixture, *, paused: bool, reason: str | None, employee_id: int | None, now):
+    """Mutate one fixture's pause fields. Returns True if anything changed."""
+    if paused:
+        text = _clean(reason)
+        if not text:
+            raise HTTPException(status_code=400, detail="A reason is required to pause PM")
+        if fixture.pm_paused and (fixture.pm_pause_reason or "") == text[:255]:
+            return False
+        fixture.pm_paused = True
+        fixture.pm_pause_reason = text[:255]
+        fixture.pm_paused_at = now
+        fixture.pm_paused_by_employee_id = employee_id
+        return True
+
+    if not fixture.pm_paused:
+        return False
+    fixture.pm_paused = False
+    fixture.pm_pause_reason = None
+    fixture.pm_paused_at = None
+    fixture.pm_paused_by_employee_id = None
+    fixture.pm_resumed_at = now
+    return True
+
+
 @router.patch("/fixtures/{fixture_id}/pm-pause")
 def set_pm_pause(fixture_id: int, payload: PauseUpdate, request: Request, db: Session = Depends(get_db)):
     """Pause PM for an out-of-service fixture (admin). Resuming restarts the PM clock."""
@@ -95,27 +125,79 @@ def set_pm_pause(fixture_id: int, payload: PauseUpdate, request: Request, db: Se
         reason = _clean(payload.reason)
         if not reason:
             raise HTTPException(status_code=400, detail="A reason is required to pause PM")
-        fixture.pm_paused = True
-        fixture.pm_pause_reason = reason[:255]
-        fixture.pm_paused_at = now
-        fixture.pm_paused_by_employee_id = employee_id
+        changed = _apply_pm_pause(
+            fixture, paused=True, reason=reason, employee_id=employee_id, now=now
+        )
     else:
         if not fixture.pm_paused:
             raise HTTPException(status_code=400, detail="PM is not paused for this fixture")
-        fixture.pm_paused = False
-        fixture.pm_pause_reason = None
-        fixture.pm_paused_at = None
-        fixture.pm_paused_by_employee_id = None
-        fixture.pm_resumed_at = now
+        changed = _apply_pm_pause(
+            fixture, paused=False, reason=None, employee_id=employee_id, now=now
+        )
 
-    log_action(
-        db, user, "pause" if payload.paused else "resume", "fixture", fixture_id,
-        f"{'Paused' if payload.paused else 'Resumed'} PM for {fixture.fixture_name}"
-        + (f": {fixture.pm_pause_reason}" if payload.paused else ""),
-    )
-    db.commit()
-    db.refresh(fixture)
+    if changed:
+        log_action(
+            db, user, "pause" if payload.paused else "resume", "fixture", fixture_id,
+            f"{'Paused' if payload.paused else 'Resumed'} PM for {fixture.fixture_name}"
+            + (f": {fixture.pm_pause_reason}" if payload.paused else ""),
+        )
+        db.commit()
+        db.refresh(fixture)
     return _serialize_fixture(fixture, assignee_names(db, [fixture]))
+
+
+@router.put("/fixtures/pm-pause")
+def bulk_set_pm_pause(payload: BulkPauseUpdate, request: Request, db: Session = Depends(get_db)):
+    """Pause or resume PM for many fixtures at once (admin). Resume restarts each PM clock."""
+    user = require_admin(request)
+    employee_id = employee_id_from_token(user)
+    fixture_ids = sorted(set(payload.fixture_ids or []))
+    if not fixture_ids:
+        raise HTTPException(status_code=400, detail="Pick at least one fixture")
+    if len(fixture_ids) > 500:
+        raise HTTPException(status_code=400, detail="Too many fixtures in one request (max 500)")
+
+    if payload.paused:
+        reason = _clean(payload.reason)
+        if not reason:
+            raise HTTPException(status_code=400, detail="A reason is required to pause PM")
+    else:
+        reason = None
+
+    fixtures = db.query(models.Fixture).filter(models.Fixture.fixture_id.in_(fixture_ids)).all()
+    missing = sorted(set(fixture_ids) - {f.fixture_id for f in fixtures})
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Fixtures not found: {missing[:10]}")
+
+    now = datetime.now(timezone.utc)
+    changed = []
+    skipped = 0
+    for fixture in fixtures:
+        if _apply_pm_pause(
+            fixture, paused=payload.paused, reason=reason, employee_id=employee_id, now=now
+        ):
+            changed.append(fixture)
+        else:
+            skipped += 1
+
+    if changed:
+        names = ", ".join(f.fixture_name for f in changed[:10]) + (" …" if len(changed) > 10 else "")
+        action = "pause" if payload.paused else "resume"
+        verb = "Paused" if payload.paused else "Resumed"
+        log_action(
+            db, user, action, "fixture", None,
+            f"{verb} PM for {len(changed)} fixture(s): {names}"
+            + (f" — {reason}" if payload.paused and reason else ""),
+            {"fixture_ids": [f.fixture_id for f in changed], "paused": payload.paused},
+        )
+        db.commit()
+
+    return {
+        "updated": len(changed),
+        "skipped": skipped,
+        "paused": payload.paused,
+        "fixture_ids": [f.fixture_id for f in changed],
+    }
 
 
 # ---------------- PM assignments (Super Admin) ----------------
