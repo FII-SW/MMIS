@@ -6,13 +6,17 @@ import { fixtureDetailUrl } from "../maintenance/links";
 const naturalCompare = (a, b) =>
   String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
 
-export default function FixturesListTab({ onEdit, onCustomize }) {
+export default function FixturesListTab({
+  projectFilter = "all",
+  areaFilter = "all",
+  search = "",
+  onFiltersChange,
+  onEdit,
+  onCustomize,
+}) {
   const [fixtures, setFixtures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [areaFilter, setAreaFilter] = useState("all");
 
   useEffect(() => {
     setLoading(true);
@@ -64,6 +68,16 @@ export default function FixturesListTab({ onEdit, onCustomize }) {
       .sort((a, b) => naturalCompare(a.fixture_name || "", b.fixture_name || ""));
   }, [fixtures, search, projectFilter, areaFilter]);
 
+  const updateFilters = (patch) => {
+    if (!onFiltersChange) return;
+    onFiltersChange({
+      project: projectFilter === "all" ? "" : projectFilter,
+      testArea: areaFilter === "all" ? "" : areaFilter,
+      q: search,
+      ...patch,
+    });
+  };
+
   if (loading) {
     return <p className="text-sm text-gray-500 dark:text-gray-400">Loading fixtures…</p>;
   }
@@ -75,15 +89,15 @@ export default function FixturesListTab({ onEdit, onCustomize }) {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => updateFilters({ q: e.target.value })}
             placeholder="Search name, category, serial…"
             className="min-w-[14rem] flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           />
           <select
             value={projectFilter}
             onChange={(e) => {
-              setProjectFilter(e.target.value);
-              setAreaFilter("all");
+              const project = e.target.value === "all" ? "" : e.target.value;
+              updateFilters({ project, testArea: "" });
             }}
             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           >
@@ -96,7 +110,9 @@ export default function FixturesListTab({ onEdit, onCustomize }) {
           </select>
           <select
             value={areas.includes(areaFilter) ? areaFilter : "all"}
-            onChange={(e) => setAreaFilter(e.target.value)}
+            onChange={(e) =>
+              updateFilters({ testArea: e.target.value === "all" ? "" : e.target.value })
+            }
             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           >
             <option value="all">All test areas</option>

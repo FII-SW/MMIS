@@ -4,6 +4,7 @@ import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { apiErrorMessage } from "../utils/apiError";
 import { getTokenSession, hasAdminAccess } from "../utils/auth";
+import { lifecycleBadgeClass } from "../utils/fixtureLifecycle";
 import {
   EMPTY_SERVER_FORM,
   SERVER_FORM_SECTIONS,
@@ -14,6 +15,7 @@ import {
   serverAreaLabel,
   serverMissingFields,
   serverSearchBlob,
+  serverStatusLabel,
   serversInventoryUrl,
   serversTestAreaUrl,
 } from "../utils/servers";
@@ -132,6 +134,10 @@ export default function ServersListPage() {
       os_type: row.os_type || "",
       os_version: row.os_version || "",
       line: row.line || "",
+      cpu: row.cpu || "",
+      memory: row.memory || "",
+      storage: row.storage || "",
+      status: row.status || "production",
       server_ip: row.server_ip || "",
       zpe_switch: row.zpe_switch || "",
       network_switch: row.network_switch || "",
@@ -331,13 +337,15 @@ export default function ServersListPage() {
                 <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-500">
                   <tr>
                     <th className="px-3 py-2">Model</th>
+                    <th className="px-3 py-2">Status</th>
                     <th className="px-3 py-2">Line</th>
                     <th className="px-3 py-2">Serial</th>
                     <th className="px-3 py-2">IP</th>
+                    <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
+                    <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
+                    <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
                     <th className="hidden px-3 py-2 md:table-cell">MAC</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">OS</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">ZPE</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">UPS</th>
+                    <th className="hidden px-3 py-2 xl:table-cell">OS</th>
                     <th className="w-8 px-3 py-2" />
                     {canEdit && <th className="w-16 px-3 py-2" />}
                   </tr>
@@ -345,6 +353,7 @@ export default function ServersListPage() {
                 <tbody>
                   {filtered.map((row) => {
                     const missing = serverMissingFields(row).length;
+                    const status = row.status || "production";
                     return (
                       <tr
                         key={row.server_id}
@@ -355,6 +364,15 @@ export default function ServersListPage() {
                       >
                         <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
                           {row.server_model}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
+                              status
+                            )}`}
+                          >
+                            {serverStatusLabel(status)}
+                          </span>
                         </td>
                         <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
                           {row.line || "—"}
@@ -370,17 +388,20 @@ export default function ServersListPage() {
                             <CopyButton value={row.server_ip} />
                           </div>
                         </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                          {row.cpu || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                          {row.memory || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
+                          {row.storage || "—"}
+                        </td>
                         <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
                           {row.mac_address || "—"}
                         </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
                           {[row.os_type, row.os_version].filter(Boolean).join(" ") || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                          {row.zpe_switch || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                          {row.ups || "—"}
                         </td>
                         <td className="px-3 py-2">
                           {missing > 0 && (
@@ -412,6 +433,7 @@ export default function ServersListPage() {
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((row) => {
               const missing = serverMissingFields(row).length;
+              const status = row.status || "production";
               return (
                 <li
                   key={row.server_id}
@@ -425,7 +447,14 @@ export default function ServersListPage() {
                       <p className="truncate font-semibold text-slate-900 dark:text-white">
                         {row.server_model}
                       </p>
-                      <div className="mt-0.5 flex items-center gap-1">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${lifecycleBadgeClass(
+                            status
+                          )}`}
+                        >
+                          {serverStatusLabel(status)}
+                        </span>
                         <span className="font-mono text-xs text-blue-600 dark:text-blue-400">
                           {row.server_ip || "—"}
                         </span>
@@ -452,9 +481,11 @@ export default function ServersListPage() {
                     {[
                       ["Line", row.line],
                       ["Serial", row.serial_number],
+                      ["CPU", row.cpu],
+                      ["Memory", row.memory],
+                      ["Storage", row.storage],
                       ["MAC", row.mac_address],
                       ["OS", [row.os_type, row.os_version].filter(Boolean).join(" ")],
-                      ["ZPE", row.zpe_switch],
                       ["UPS", row.ups],
                     ].map(([label, value]) => (
                       <div key={label} className="min-w-0">
@@ -505,7 +536,8 @@ export default function ServersListPage() {
                         className={
                           section.fields.length === 1 ||
                           field.key === "network_switch" ||
-                          field.key === "server_model"
+                          field.key === "server_model" ||
+                          field.key === "status"
                             ? "sm:col-span-2"
                             : ""
                         }
@@ -514,22 +546,38 @@ export default function ServersListPage() {
                           {field.label}
                           {field.required ? <span className="text-red-500"> *</span> : null}
                         </span>
-                        <input
-                          type="text"
-                          value={form[field.key]}
-                          autoFocus={field.key === "server_model" && !editing}
-                          onChange={(e) =>
-                            setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              save();
+                        {field.type === "select" ? (
+                          <select
+                            value={form[field.key] || "production"}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
                             }
-                          }}
-                          placeholder={field.placeholder}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                        />
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                          >
+                            {(field.options || []).map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={form[field.key]}
+                            autoFocus={field.key === "server_model" && !editing}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                save();
+                              }
+                            }}
+                            placeholder={field.placeholder}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                          />
+                        )}
                       </label>
                     ))}
                   </div>

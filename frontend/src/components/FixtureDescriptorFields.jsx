@@ -6,12 +6,13 @@ const DEFAULT_INPUT_CLASS =
 const DEFAULT_LABEL_CLASS = "block mb-2 font-semibold text-gray-700 dark:text-gray-300";
 
 export function useFixtureDescriptorOptions() {
-  const [options, setOptions] = useState({ manufacturers: [], production_lines: [] });
+  const [options, setOptions] = useState({ manufacturers: [], production_lines: [], categories: [] });
   useEffect(() => {
     API.get("/fixtures/descriptor-options")
       .then((res) => setOptions({
         manufacturers: res.data?.manufacturers || [],
         production_lines: res.data?.production_lines || [],
+        categories: res.data?.categories || res.data?.catalog_categories || [],
       }))
       .catch(() => {});
   }, []);

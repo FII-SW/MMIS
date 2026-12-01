@@ -67,22 +67,14 @@ export default function Layout({ children }) {
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
+      ...(isAdmin ? [{ path: "/dashboard/fixtures", label: "Fixtures" }] : []),
       {
-        path: isAdmin ? "/dashboard/fixtures" : "/dashboard/maintenance",
+        path: "/dashboard/maintenance",
         label: "Fixture Maintenance",
         children: [
-          ...(isAdmin
-            ? [
-                {
-                  path: "/dashboard/fixtures",
-                  label: "Fixtures",
-                  match: ["/dashboard/fixtures"],
-                },
-              ]
-            : []),
           {
             path: "/dashboard/maintenance",
-            label: isAdmin ? "PM by project" : "Fixtures",
+            label: "PM by project",
             match: [
               "/dashboard/maintenance/test-area",
               "/dashboard/maintenance/work",

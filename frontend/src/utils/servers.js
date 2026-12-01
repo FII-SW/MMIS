@@ -1,3 +1,5 @@
+import { LIFECYCLE_OPTIONS, lifecycleLabel } from "./fixtureLifecycle";
+
 /** FBT server inventory — only these test areas. */
 export const SERVER_TEST_AREAS = ["FBT_Mobo", "FBT_Agora"];
 
@@ -6,8 +8,14 @@ export const SERVER_AREA_LABELS = {
   FBT_Agora: "FBT Agora",
 };
 
+export const SERVER_STATUS_OPTIONS = LIFECYCLE_OPTIONS;
+
 export function serverAreaLabel(area) {
   return SERVER_AREA_LABELS[area] || area;
+}
+
+export function serverStatusLabel(status) {
+  return lifecycleLabel(status);
 }
 
 export const SERVERS_TITLE = "Servers";
@@ -42,6 +50,10 @@ export const SERVER_CSV_HEADERS = [
   "OS Type",
   "OS Version",
   "Line",
+  "CPU",
+  "Memory",
+  "Storage",
+  "Status",
   "Server IP",
   "ZPE Switch",
   "Network Switch",
@@ -74,6 +86,10 @@ export function downloadServersCsv(servers, { project, testArea } = {}) {
     s.os_type,
     s.os_version,
     s.line,
+    s.cpu,
+    s.memory,
+    s.storage,
+    serverStatusLabel(s.status),
     s.server_ip,
     s.zpe_switch,
     s.network_switch,
@@ -105,6 +121,10 @@ export const EMPTY_SERVER_FORM = {
   os_type: "",
   os_version: "",
   line: "",
+  cpu: "",
+  memory: "",
+  storage: "",
+  status: "production",
   server_ip: "",
   zpe_switch: "",
   network_switch: "",
@@ -122,6 +142,22 @@ export const SERVER_FORM_SECTIONS = [
       { key: "server_model", label: "Model", required: true, placeholder: "Model" },
       { key: "serial_number", label: "Serial", placeholder: "Serial" },
       { key: "line", label: "Line", placeholder: "Line" },
+      {
+        key: "status",
+        label: "Status",
+        type: "select",
+        required: true,
+        options: SERVER_STATUS_OPTIONS,
+      },
+    ],
+  },
+  {
+    id: "hardware",
+    title: "Hardware",
+    fields: [
+      { key: "cpu", label: "CPU", placeholder: "e.g. 16 cores" },
+      { key: "memory", label: "Memory", placeholder: "e.g. 64 GB" },
+      { key: "storage", label: "Storage", placeholder: "e.g. 2 TB SSD" },
     ],
   },
   {
@@ -158,6 +194,11 @@ export function serverSearchBlob(server) {
     server.os_type,
     server.os_version,
     server.line,
+    server.cpu,
+    server.memory,
+    server.storage,
+    serverStatusLabel(server.status),
+    server.status,
     server.server_ip,
     server.zpe_switch,
     server.network_switch,
@@ -177,6 +218,9 @@ export function serverMissingFields(server) {
   if (!server.os_type) missing.push("OS type");
   if (!server.os_version) missing.push("OS version");
   if (!server.line) missing.push("Line");
+  if (!server.cpu) missing.push("CPU");
+  if (!server.memory) missing.push("Memory");
+  if (!server.storage) missing.push("Storage");
   if (!server.server_ip) missing.push("IP");
   if (!server.zpe_switch) missing.push("ZPE");
   if (!server.network_switch) missing.push("Network");

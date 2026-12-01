@@ -16,14 +16,33 @@ export default function FixturesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabId = searchParams.get("tab") || "list";
   const editId = searchParams.get("id");
+  const listProject = searchParams.get("project") || "";
+  const listTestArea = searchParams.get("test_area") || "";
+  const listSearch = searchParams.get("q") || "";
   const active = TABS.find((tab) => tab.id === tabId) || TABS[0];
 
   const setTab = (id, extra = {}) => {
-    const next = { tab: id, ...extra };
+    // Keep Browse & Edit filters across edit/add/customize so bulk edits stay in context.
+    const next = {
+      tab: id,
+      project: listProject || undefined,
+      test_area: listTestArea || undefined,
+      q: listSearch || undefined,
+      ...extra,
+    };
     Object.keys(next).forEach((key) => {
       if (next[key] == null || next[key] === "") delete next[key];
     });
     setSearchParams(next, { replace: true });
+  };
+
+  const setListFilters = ({ project, testArea, q }) => {
+    setTab("list", {
+      id: editId || undefined,
+      project: project || undefined,
+      test_area: testArea || undefined,
+      q: q || undefined,
+    });
   };
 
   return (
@@ -97,6 +116,10 @@ export default function FixturesPage() {
           />
         ) : (
           <FixturesListTab
+            projectFilter={listProject || "all"}
+            areaFilter={listTestArea || "all"}
+            search={listSearch}
+            onFiltersChange={setListFilters}
             onEdit={(id) => setTab("list", { id: String(id) })}
             onCustomize={({ project, testArea }) =>
               setTab("customize", {

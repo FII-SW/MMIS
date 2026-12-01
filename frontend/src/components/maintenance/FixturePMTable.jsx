@@ -6,17 +6,18 @@ import {
 } from "../../utils/fixtureLifecycle";
 import PMStatusBadge from "./PMStatusBadge";
 import { formatDate } from "./formatDate";
-import { PM_STATE_META, describeDue } from "./pmStatus";
+import { describeDue } from "./pmStatus";
 import { pmTypeLabel } from "./pmTypes";
 
 const ACCENT_BORDER = {
-  overdue: "border-l-red-500",
+  // Soft accent only — Weekly/Biweekly cells carry the detail (avoid a wall of red pills).
+  overdue: "border-l-rose-300 dark:border-l-rose-700",
   never: "border-l-gray-300 dark:border-l-gray-600",
-  due_soon: "border-l-yellow-500",
-  ok: "border-l-green-500",
-  paused: "border-l-slate-400",
-  on_hold: "border-l-amber-500",
-  development: "border-l-violet-500",
+  due_soon: "border-l-amber-300 dark:border-l-amber-700",
+  ok: "border-l-emerald-300 dark:border-l-emerald-700",
+  paused: "border-l-slate-300 dark:border-l-slate-600",
+  on_hold: "border-l-amber-400 dark:border-l-amber-600",
+  development: "border-l-sky-300 dark:border-l-sky-700",
 };
 
 function SortHeader({ label, column, sortKey, sortDir, onSort, className = "" }) {
@@ -39,6 +40,21 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className = "" })
   );
 }
 
+function PMDueLabel({ entry }) {
+  const label = describeDue(entry);
+  // Quiet text for attention states — filled red pills make the whole table look alarmed.
+  if (entry.state === "overdue") {
+    return <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">{label}</span>;
+  }
+  if (entry.state === "due_soon") {
+    return <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">{label}</span>;
+  }
+  if (entry.state === "ok") {
+    return <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{label}</span>;
+  }
+  return <PMStatusBadge state={entry.state} label={label} />;
+}
+
 function PMCell({ entry, type, onRecord }) {
   if (!entry) {
     return <span className="text-xs text-gray-300 dark:text-gray-600">—</span>;
@@ -53,12 +69,12 @@ function PMCell({ entry, type, onRecord }) {
       title={`Open ${entry.label} checklist`}
       className="group flex flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left hover:bg-blue-50 dark:hover:bg-gray-700"
     >
-      <PMStatusBadge state={entry.state} label={describeDue(entry)} />
+      <PMDueLabel entry={entry} />
       <span className="text-[11px] text-gray-500 dark:text-gray-400">
         {entry.last_performed_at ? `Last ${formatDate(entry.last_performed_at)}` : "Not recorded yet"}
         {entry.covered_by && ` · via ${pmTypeLabel(entry.covered_by)}`}
         {entry.last_result === "failed" && (
-          <span className="ml-1 font-semibold text-red-600 dark:text-red-400">· failed</span>
+          <span className="ml-1 font-semibold text-rose-700 dark:text-rose-300">· failed</span>
         )}
       </span>
     </button>
@@ -146,7 +162,6 @@ export default function FixturePMTable({
                   />
                 </th>
               )}
-              <SortHeader label="PM" column="urgency" {...sortProps} className="w-36" />
               <SortHeader label="Fixture" column="name" {...sortProps} />
               <SortHeader label="Category" column="category" {...sortProps} className="w-24" />
               <SortHeader label="Status" column="lifecycle" {...sortProps} className="w-36" />
@@ -169,7 +184,6 @@ export default function FixturePMTable({
           <tbody className="divide-y dark:divide-gray-700">
             {fixtures.map((fx) => {
               const { pm } = fx;
-              const meta = pm.state ? PM_STATE_META[pm.state] : null;
               const life = fx.lifecycle_status || "production";
               const isSelected = selected.has(fx.fixture_id);
               return (
@@ -196,16 +210,6 @@ export default function FixturePMTable({
                       />
                     </td>
                   )}
-                  <td className="px-3 py-2.5 align-top">
-                    {meta ? (
-                      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${meta.tile}`}>
-                        <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
-                        {meta.label}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-gray-400 dark:text-gray-500">No PM</span>
-                    )}
-                  </td>
                   <td className="px-3 py-2.5 align-top">
                     <span
                       className="break-words font-semibold text-gray-900 dark:text-gray-100"
@@ -273,7 +277,6 @@ export default function FixturePMTable({
       <ul className="md:hidden divide-y dark:divide-gray-700">
         {fixtures.map((fx) => {
           const { pm } = fx;
-          const meta = pm.state ? PM_STATE_META[pm.state] : null;
           const isSelected = selected.has(fx.fixture_id);
           return (
             <li
@@ -304,12 +307,6 @@ export default function FixturePMTable({
                       </p>
                     )}
                   </div>
-                  {meta && (
-                    <span className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.tile}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                      {meta.label}
-                    </span>
-                  )}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {fx.category && <Tag tone="teal">{fx.category}</Tag>}

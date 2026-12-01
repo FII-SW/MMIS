@@ -26,7 +26,11 @@ def list_servers(
     request: Request,
     project: str | None = Query(None),
     test_area: str | None = Query(None),
-    q: str | None = Query(None, description="Search model, serial, MAC, OS, line, IP, switches, UPS"),
+    q: str | None = Query(
+        None,
+        description="Search model, serial, MAC, OS, line, CPU, memory, storage, status, IP, switches, UPS",
+    ),
+    status: str | None = Query(None, description="production | on_hold | development"),
     db: Session = Depends(get_db),
 ):
     get_current_user(request)
@@ -35,6 +39,8 @@ def list_servers(
         query = query.filter(models.Server.project_name == project.strip())
     if test_area:
         query = query.filter(models.Server.test_area == test_area.strip())
+    if status and status.strip():
+        query = query.filter(models.Server.status == status.strip().lower())
     if q and q.strip():
         like = f"%{q.strip()}%"
         query = query.filter(
@@ -45,6 +51,10 @@ def list_servers(
                 models.Server.os_type.ilike(like),
                 models.Server.os_version.ilike(like),
                 models.Server.line.ilike(like),
+                models.Server.cpu.ilike(like),
+                models.Server.memory.ilike(like),
+                models.Server.storage.ilike(like),
+                models.Server.status.ilike(like),
                 models.Server.server_ip.ilike(like),
                 models.Server.zpe_switch.ilike(like),
                 models.Server.network_switch.ilike(like),

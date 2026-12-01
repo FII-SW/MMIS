@@ -271,6 +271,11 @@ class Server(Base):
     os_type = Column(String(50), nullable=True)
     os_version = Column(String(50), nullable=True)
     line = Column(String(50), nullable=True)
+    cpu = Column(String(100), nullable=True)
+    memory = Column(String(100), nullable=True)
+    storage = Column(String(100), nullable=True)
+    # production | on_hold | development
+    status = Column(String(20), nullable=False, default="production", server_default="production")
     server_ip = Column(String(50), nullable=True)
     zpe_switch = Column(String(100), nullable=True)
     network_switch = Column(String(100), nullable=True)

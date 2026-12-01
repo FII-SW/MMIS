@@ -4,6 +4,7 @@ import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { apiErrorMessage } from "../utils/apiError";
 import { getProjects } from "../utils/projects";
+import { lifecycleBadgeClass } from "../utils/fixtureLifecycle";
 import {
   SERVER_TEST_AREAS,
   SERVERS_BASE,
@@ -11,6 +12,7 @@ import {
   downloadServersCsv,
   serverAreaLabel,
   serverSearchBlob,
+  serverStatusLabel,
   serversListUrl,
 } from "../utils/servers";
 
@@ -153,61 +155,78 @@ export default function ServersInventoryPage() {
                     <th className="px-3 py-2">Project</th>
                     <th className="px-3 py-2">Area</th>
                     <th className="px-3 py-2">Model</th>
+                    <th className="px-3 py-2">Status</th>
                     <th className="px-3 py-2">Line</th>
                     <th className="px-3 py-2">Serial</th>
                     <th className="px-3 py-2">IP</th>
+                    <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
+                    <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
+                    <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
                     <th className="hidden px-3 py-2 md:table-cell">MAC</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">OS</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">UPS</th>
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((row) => (
-                    <tr
-                      key={row.server_id}
-                      className="border-b border-slate-50 last:border-0 dark:border-gray-700/60"
-                    >
-                      <td className="px-3 py-2 text-xs text-slate-600 dark:text-gray-300">
-                        {row.project_name}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
-                        {serverAreaLabel(row.test_area)}
-                      </td>
-                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
-                        {row.server_model}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
-                        {row.line || "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
-                        {row.serial_number || "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs text-blue-700 dark:text-blue-300">
-                        {row.server_ip || "—"}
-                      </td>
-                      <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
-                        {row.mac_address || "—"}
-                      </td>
-                      <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
-                        {[row.os_type, row.os_version].filter(Boolean).join(" ") || "—"}
-                      </td>
-                      <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                        {row.ups || "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate(serversListUrl(row.project_name, row.test_area))
-                          }
-                          className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          Open
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filtered.map((row) => {
+                    const status = row.status || "production";
+                    return (
+                      <tr
+                        key={row.server_id}
+                        className="border-b border-slate-50 last:border-0 dark:border-gray-700/60"
+                      >
+                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-gray-300">
+                          {row.project_name}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
+                          {serverAreaLabel(row.test_area)}
+                        </td>
+                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
+                          {row.server_model}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
+                              status
+                            )}`}
+                          >
+                            {serverStatusLabel(status)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
+                          {row.line || "—"}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                          {row.serial_number || "—"}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs text-blue-700 dark:text-blue-300">
+                          {row.server_ip || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                          {row.cpu || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                          {row.memory || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
+                          {row.storage || "—"}
+                        </td>
+                        <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
+                          {row.mac_address || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(serversListUrl(row.project_name, row.test_area))
+                            }
+                            className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

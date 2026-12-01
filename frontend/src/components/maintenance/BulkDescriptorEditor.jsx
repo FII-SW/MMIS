@@ -2,7 +2,14 @@ import { useMemo, useState } from "react";
 import API from "../../api";
 import { useFixtureDescriptorOptions } from "../FixtureDescriptorFields";
 import { apiErrorMessage } from "../../utils/apiError";
+import { categoriesForTestArea } from "../../utils/categories";
 import { isOnHold } from "../../utils/fixtureLifecycle";
+import {
+  composeFixtureName,
+  defaultCategoryForTestArea,
+  normalizeCategoryToken,
+  parseFixtureNameParts,
+} from "../../utils/fixtureNaming";
 import FixtureLifecycleFields from "./FixtureLifecycleFields";
 
 const INPUT_CLASS =
@@ -17,6 +24,8 @@ const FIELD_KEYS = [
   "production_line",
   "lifecycle_status",
   "hold_reason",
+  "category",
+  "fixture_number",
 ];
 
 function clean(value) {
@@ -24,6 +33,12 @@ function clean(value) {
 }
 
 function draftFromFixture(fx) {
+  const parsed = parseFixtureNameParts(
+    fx.fixture_name || "",
+    fx.project_name || "",
+    fx.test_area || "",
+    fx.category || ""
+  );
   return {
     asset_tag: fx.asset_tag || "",
     fixture_serial_number: fx.fixture_serial_number || "",
@@ -31,7 +46,20 @@ function draftFromFixture(fx) {
     production_line: fx.production_line || "",
     lifecycle_status: fx.lifecycle_status || "production",
     hold_reason: fx.hold_reason || "",
+    category: parsed.category || defaultCategoryForTestArea(fx.test_area) || "",
+    fixture_number: parsed.fixtureNumber || "",
   };
+}
+
+function previewName(fx, draft) {
+  return (
+    composeFixtureName({
+      projectName: fx.project_name,
+      testArea: fx.test_area,
+      category: draft.category,
+      fixtureNumber: draft.fixture_number,
+    }) || fx.fixture_name
+  );
 }
 
 export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
@@ -42,11 +70,17 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
   const [selected, setSelected] = useState(() => new Set());
   const [applyManufacturer, setApplyManufacturer] = useState("");
   const [applyLine, setApplyLine] = useState("");
+  const [applyCategory, setApplyCategory] = useState("");
   const [applyStatus, setApplyStatus] = useState("");
   const [applyHold, setApplyHold] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveProgress, setSaveProgress] = useState("");
   const [error, setError] = useState("");
+
+  const categoryOptions = useMemo(
+    () => categoriesForTestArea("", options.categories || []),
+    [options.categories]
+  );
 
   const draftFor = (fx) => drafts[fx.fixture_id] || draftFromFixture(fx);
 
@@ -55,7 +89,8 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
       fixtures.filter((fx) => {
         const draft = drafts[fx.fixture_id];
         if (!draft) return false;
-        return FIELD_KEYS.some((key) => clean(draft[key]) !== clean(fx[key] || (key === "lifecycle_status" ? "production" : "")));
+        const baseline = draftFromFixture(fx);
+        return FIELD_KEYS.some((key) => clean(draft[key]) !== clean(baseline[key]));
       }),
     [fixtures, drafts]
   );
@@ -67,6 +102,7 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
     setDrafts((prev) => {
       const current = { ...(prev[fx.fixture_id] || draftFor(fx)), [field]: value };
       if (field === "lifecycle_status" && value !== "on_hold") current.hold_reason = "";
+      if (field === "category") current.category = normalizeCategoryToken(value);
       return { ...prev, [fx.fixture_id]: current };
     });
 
@@ -94,6 +130,9 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
             ...current,
             manufacturer: applyManufacturer.trim() ? applyManufacturer : current.manufacturer,
             production_line: applyLine.trim() ? applyLine : current.production_line,
+            category: applyCategory.trim()
+              ? normalizeCategoryToken(applyCategory)
+              : current.category,
             lifecycle_status: status,
             hold_reason:
               status === "on_hold"
@@ -126,29 +165,48 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
       );
       return;
     }
+    const missingNumber = changed.filter((fx) => !clean(drafts[fx.fixture_id]?.fixture_number));
+    if (missingNumber.length > 0) {
+      setError(
+        `Fixture number is required to rebuild the name for: ${missingNumber
+          .slice(0, 5)
+          .map((fx) => fx.fixture_name)
+          .join(", ")}${missingNumber.length > 5 ? "…" : ""}`
+      );
+      return;
+    }
+
     setSaving(true);
     setError("");
     setSaveProgress("");
     const updates = changed
       .map((fx) => {
         const draft = drafts[fx.fixture_id];
+        const baseline = draftFromFixture(fx);
         const patch = { fixture_id: fx.fixture_id };
         FIELD_KEYS.forEach((key) => {
+          if (key === "fixture_number") return;
           const next = clean(draft[key]);
-          const prev = clean(fx[key] || (key === "lifecycle_status" ? "production" : ""));
+          const prev = clean(baseline[key]);
           if (next !== prev) {
             if (key === "lifecycle_status") patch[key] = next || "production";
             else if (key === "hold_reason") patch[key] = next || null;
+            else if (key === "category") patch[key] = next || null;
             else patch[key] = next || null;
           }
         });
-        // If status moved off hold, always clear hold_reason.
         if (patch.lifecycle_status && patch.lifecycle_status !== "on_hold") {
           patch.hold_reason = null;
+        }
+        const nextName = previewName(fx, draft);
+        if (nextName && nextName !== (fx.fixture_name || "")) {
+          patch.fixture_name = nextName;
+          patch.category = normalizeCategoryToken(draft.category) || null;
         }
         return patch;
       })
       .filter((row) => Object.keys(row).length > 1);
+
     try {
       const total = updates.length;
       for (let i = 0; i < updates.length; i += SAVE_CHUNK_SIZE) {
@@ -157,7 +215,13 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
         setSaveProgress(`Saving ${done} of ${total}…`);
         await API.patch("/fixtures/bulk-descriptors", { updates: chunk });
       }
-      onSaved(updates);
+      onSaved(
+        updates.map((row) => ({
+          ...row,
+          fixture_name: row.fixture_name,
+          category: row.category,
+        }))
+      );
     } catch (err) {
       setError(apiErrorMessage(err, "Failed to save changes."));
     } finally {
@@ -170,6 +234,7 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
     selectedCount > 0 &&
     (applyLine.trim() ||
       applyManufacturer.trim() ||
+      applyCategory.trim() ||
       applyStatus.trim() ||
       (applyStatus === "on_hold" && applyHold.trim()));
 
@@ -185,13 +250,18 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
           <option key={value} value={value} />
         ))}
       </datalist>
+      <datalist id="bulk-category-options">
+        {categoryOptions.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
 
       <div className="flex flex-col gap-2 border-b border-gray-200 p-3 dark:border-gray-700">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Edit fixture info</p>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Set Status (Production / On Hold / Development). On Hold needs Warehouse, PM, or N/A. On Hold and Development are not shown as PM overdue.
+              Change Category / # to rename (e.g. Agora → V3AD). Also set Status, line, manufacturer, asset, serial.
             </p>
           </div>
           <div className="flex gap-2">
@@ -220,6 +290,15 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
             {selectedCount} selected → apply same values
           </span>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <input
+              type="text"
+              list="bulk-category-options"
+              value={applyCategory}
+              onChange={(e) => setApplyCategory(e.target.value)}
+              placeholder="Category (leave blank to keep)"
+              maxLength={40}
+              className={INPUT_CLASS + " sm:max-w-[11rem]"}
+            />
             <input
               type="text"
               list="bulk-line-options"
@@ -285,7 +364,9 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
               <th className="w-10 px-3 py-2">
                 <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all" />
               </th>
-              <th className="px-3 py-2 font-semibold">Fixture</th>
+              <th className="px-3 py-2 font-semibold min-w-[12rem]">Fixture name</th>
+              <th className="px-3 py-2 font-semibold w-28">Category</th>
+              <th className="px-3 py-2 font-semibold w-20">#</th>
               <th className="px-3 py-2 font-semibold w-44">Status</th>
               <th className="px-3 py-2 font-semibold w-36">Asset tag</th>
               <th className="px-3 py-2 font-semibold w-36">Serial number</th>
@@ -297,6 +378,8 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
             {fixtures.map((fx) => {
               const draft = draftFor(fx);
               const isChanged = changed.includes(fx);
+              const nextName = previewName(fx, draft);
+              const nameChanged = nextName !== (fx.fixture_name || "");
               return (
                 <tr key={fx.fixture_id} className={isChanged ? "bg-yellow-50 dark:bg-yellow-900/10" : ""}>
                   <td className="px-3 py-1.5">
@@ -307,7 +390,44 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
                       aria-label={`Select ${fx.fixture_name}`}
                     />
                   </td>
-                  <td className="px-3 py-1.5 font-medium text-gray-800 dark:text-gray-100">{fx.fixture_name}</td>
+                  <td className="px-3 py-1.5">
+                    <p
+                      className={`font-medium ${
+                        nameChanged
+                          ? "text-blue-700 dark:text-blue-300"
+                          : "text-gray-800 dark:text-gray-100"
+                      }`}
+                      title={nextName}
+                    >
+                      {nextName}
+                    </p>
+                    {nameChanged && (
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                        was {fx.fixture_name}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <input
+                      type="text"
+                      list="bulk-category-options"
+                      value={draft.category}
+                      onChange={(e) => setField(fx, "category", e.target.value)}
+                      placeholder="e.g. V3AD"
+                      maxLength={40}
+                      className={INPUT_CLASS}
+                    />
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <input
+                      type="text"
+                      value={draft.fixture_number}
+                      onChange={(e) => setField(fx, "fixture_number", e.target.value)}
+                      placeholder="01"
+                      maxLength={20}
+                      className={INPUT_CLASS}
+                    />
+                  </td>
                   <td className="px-3 py-1.5">
                     <FixtureLifecycleFields
                       compact

@@ -406,6 +406,10 @@ def ensure_servers_columns():
             "os_type": "VARCHAR(50)",
             "os_version": "VARCHAR(50)",
             "line": "VARCHAR(50)",
+            "cpu": "VARCHAR(100)",
+            "memory": "VARCHAR(100)",
+            "storage": "VARCHAR(100)",
+            "status": "VARCHAR(20) NOT NULL DEFAULT 'production'",
         },
     )
 

@@ -145,6 +145,11 @@ def _prepare_descriptor_values(fixture: models.Fixture, raw: dict) -> dict:
         for key, value in raw.items()
         if key not in ("lifecycle_status", "hold_reason")
     }
+    if "fixture_name" in values and values["fixture_name"]:
+        if len(values["fixture_name"]) > 150:
+            raise HTTPException(status_code=400, detail="Fixture name is too long (max 150 characters).")
+    if "category" in values and values["category"] and len(values["category"]) > 40:
+        raise HTTPException(status_code=400, detail="Category is too long (max 40 characters).")
     if "lifecycle_status" not in raw and "hold_reason" not in raw:
         return values
     try:

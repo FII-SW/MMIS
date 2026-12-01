@@ -140,6 +140,8 @@ class FixtureDescriptorsUpdate(BaseModel):
     production_line: Optional[str] = Field(default=None, max_length=50)
     asset_tag: Optional[str] = Field(default=None, max_length=50)
     fixture_serial_number: Optional[str] = Field(default=None, max_length=100)
+    category: Optional[str] = Field(default=None, max_length=40)
+    fixture_name: Optional[str] = Field(default=None, max_length=150)
     lifecycle_status: Optional[str] = Field(default=None, max_length=20)
     hold_reason: Optional[str] = Field(default=None, max_length=20)
 
@@ -191,6 +193,13 @@ class ProjectDocumentPinUpdate(BaseModel):
 
 # ===== Servers (FBT rack assets) =====
 SERVER_TEST_AREAS = ("FBT_Mobo", "FBT_Agora")
+SERVER_STATUSES = ("production", "on_hold", "development")
+
+
+def _normalize_server_status(value):
+    from .utils.fixture_lifecycle import normalize_lifecycle_status
+
+    return normalize_lifecycle_status(value)
 
 
 class ServerBase(BaseModel):
@@ -202,6 +211,10 @@ class ServerBase(BaseModel):
     os_type: Optional[str] = Field(default=None, max_length=50)
     os_version: Optional[str] = Field(default=None, max_length=50)
     line: Optional[str] = Field(default=None, max_length=50)
+    cpu: Optional[str] = Field(default=None, max_length=100)
+    memory: Optional[str] = Field(default=None, max_length=100)
+    storage: Optional[str] = Field(default=None, max_length=100)
+    status: str = Field(default="production", max_length=20)
     server_ip: Optional[str] = Field(default=None, max_length=50)
     zpe_switch: Optional[str] = Field(default=None, max_length=100)
     network_switch: Optional[str] = Field(default=None, max_length=100)
@@ -216,6 +229,10 @@ class ServerBase(BaseModel):
             raise ValueError(f"test_area must be one of {', '.join(SERVER_TEST_AREAS)}")
         return area
 
+    @validator("status", pre=True, always=True)
+    def validate_status(cls, value):
+        return _normalize_server_status(value)
+
     @validator("project_name", "server_model")
     def strip_required(cls, value):
         text = (value or "").strip()
@@ -229,6 +246,9 @@ class ServerBase(BaseModel):
         "os_type",
         "os_version",
         "line",
+        "cpu",
+        "memory",
+        "storage",
         "server_ip",
         "zpe_switch",
         "network_switch",
@@ -258,6 +278,10 @@ class ServerUpdate(BaseModel):
     os_type: Optional[str] = Field(default=None, max_length=50)
     os_version: Optional[str] = Field(default=None, max_length=50)
     line: Optional[str] = Field(default=None, max_length=50)
+    cpu: Optional[str] = Field(default=None, max_length=100)
+    memory: Optional[str] = Field(default=None, max_length=100)
+    storage: Optional[str] = Field(default=None, max_length=100)
+    status: Optional[str] = Field(default=None, max_length=20)
     server_ip: Optional[str] = Field(default=None, max_length=50)
     zpe_switch: Optional[str] = Field(default=None, max_length=100)
     network_switch: Optional[str] = Field(default=None, max_length=100)
@@ -274,6 +298,12 @@ class ServerUpdate(BaseModel):
             raise ValueError(f"test_area must be one of {', '.join(SERVER_TEST_AREAS)}")
         return area
 
+    @validator("status", pre=True)
+    def validate_status(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return _normalize_server_status(value)
+
     @validator(
         "project_name",
         "server_model",
@@ -282,6 +312,9 @@ class ServerUpdate(BaseModel):
         "os_type",
         "os_version",
         "line",
+        "cpu",
+        "memory",
+        "storage",
         "server_ip",
         "zpe_switch",
         "network_switch",
