@@ -338,3 +338,74 @@ class ServerOut(ServerBase):
 
     class Config:
         from_attributes = True
+
+
+PR_STATUSES = ("open", "ordered", "received", "cancelled")
+
+
+class PurchaseRequisitionCreate(BaseModel):
+    item_id: int
+    pr_number: Optional[str] = Field(default=None, max_length=100)
+    quantity_requested: int = Field(..., gt=0)
+    details: Optional[str] = None
+    vendor: Optional[str] = Field(default=None, max_length=150)
+    status: str = Field(default="open", max_length=20)
+
+    @validator("pr_number", "vendor", "details", pre=True, always=True)
+    def blank_to_none(cls, value):
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    @validator("status", pre=True, always=True)
+    def validate_status(cls, value):
+        text = (value or "open").strip().lower().replace(" ", "_")
+        if text not in PR_STATUSES:
+            raise ValueError(f"status must be one of {', '.join(PR_STATUSES)}")
+        return text
+
+
+class PurchaseRequisitionUpdate(BaseModel):
+    pr_number: Optional[str] = Field(default=None, max_length=100)
+    quantity_requested: Optional[int] = Field(default=None, gt=0)
+    details: Optional[str] = None
+    vendor: Optional[str] = Field(default=None, max_length=150)
+    status: Optional[str] = Field(default=None, max_length=20)
+
+    @validator("pr_number", "vendor", "details", pre=True)
+    def blank_to_none(cls, value):
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    @validator("status", pre=True)
+    def validate_status(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        text = str(value).strip().lower().replace(" ", "_")
+        if text not in PR_STATUSES:
+            raise ValueError(f"status must be one of {', '.join(PR_STATUSES)}")
+        return text
+
+
+class PurchaseRequisitionOut(BaseModel):
+    pr_id: int
+    item_id: int
+    pr_number: Optional[str] = None
+    quantity_requested: int
+    details: Optional[str] = None
+    vendor: Optional[str] = None
+    status: str
+    raised_by_employee_id: Optional[int] = None
+    raised_by_name: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    item_name: Optional[str] = None
+    item_part_number: Optional[str] = None
+    project_name: Optional[str] = None
+    test_area: Optional[str] = None
+
+    class Config:
+        from_attributes = True

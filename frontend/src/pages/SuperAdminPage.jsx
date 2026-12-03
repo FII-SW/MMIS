@@ -5,6 +5,7 @@ import AnnouncementsTab from "../components/superadmin/AnnouncementsTab";
 import AssignmentsTab from "../components/superadmin/AssignmentsTab";
 import AuditTab from "../components/superadmin/AuditTab";
 import ChecklistsTab from "../components/superadmin/ChecklistsTab";
+import PmCadenceTab from "../components/superadmin/PmCadenceTab";
 import SettingsTab from "../components/superadmin/SettingsTab";
 import UsersTab from "../components/superadmin/UsersTab";
 import WorkloadTab from "../components/superadmin/WorkloadTab";
@@ -12,6 +13,7 @@ import WorkloadTab from "../components/superadmin/WorkloadTab";
 const TABS = [
   { id: "users", label: "Users", Component: UsersTab },
   { id: "assignments", label: "PM Assignments", Component: AssignmentsTab },
+  { id: "cadence", label: "PM Cadence", Component: PmCadenceTab },
   { id: "workload", label: "Workload", Component: WorkloadTab },
   { id: "announcements", label: "Announcements", Component: AnnouncementsTab },
   { id: "checklists", label: "Checklists", Component: ChecklistsTab },

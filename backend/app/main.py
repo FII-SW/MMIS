@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import ProgrammingError
 from .database import Base, engine
-from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers
+from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers, purchase_requisitions
 from . import auth
 from .utils.scheduler import start_scheduler, stop_scheduler
 import os
@@ -290,6 +290,7 @@ def ensure_super_admin_columns():
             "pm_assigned_employee_id": "INTEGER REFERENCES employees(employee_id)",
             "pm_assigned_at": "TIMESTAMP WITH TIME ZONE",
             "pm_assigned_by_employee_id": "INTEGER REFERENCES employees(employee_id)",
+            "pm_cadence_override": "VARCHAR(20)",
         },
     )
     with engine.begin() as conn:
@@ -484,6 +485,7 @@ app.include_router(admin.router)
 app.include_router(checklist_admin.router)
 app.include_router(notifications.router)
 app.include_router(servers.router)
+app.include_router(purchase_requisitions.router)
 
 @app.get("/")
 def root():

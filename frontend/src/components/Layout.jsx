@@ -67,11 +67,20 @@ export default function Layout({ children }) {
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
-      ...(isAdmin ? [{ path: "/dashboard/fixtures", label: "Fixtures" }] : []),
       {
-        path: "/dashboard/maintenance",
+        // Sits under Servers: inventory (Fixtures) then PM workflow.
+        path: isAdmin ? "/dashboard/fixtures" : "/dashboard/maintenance",
         label: "Fixture Maintenance",
         children: [
+          ...(isAdmin
+            ? [
+                {
+                  path: "/dashboard/fixtures",
+                  label: "Fixtures",
+                  match: ["/dashboard/fixtures"],
+                },
+              ]
+            : []),
           {
             path: "/dashboard/maintenance",
             label: "PM by project",

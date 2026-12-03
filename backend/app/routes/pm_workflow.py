@@ -16,7 +16,12 @@ from ..utils.email_service import send_pm_assignment_email
 from ..utils.notifications import MY_PMS_LINK, fixture_list, notify
 from ..utils.auth_deps import employee_id_from_token, require_admin, require_editor, require_super_admin
 from ..utils.roles import ROLE_LABELS, can_edit, is_admin, normalize_role
-from ..utils.pm_checklists import PM_COVERS, get_pm_types
+from ..utils.pm_checklists import (
+    PM_COVERS,
+    get_pm_types,
+    normalize_pm_cadence_override,
+    resolve_fixture_pm_types,
+)
 from ..utils.fixture_lifecycle import pm_active_sql_filter
 from ..utils.pm_schedule import pm_due_at
 from .maintenance import (
@@ -272,6 +277,85 @@ def apply_pm_assignment(db, user, fixture_ids, employee_id, background, note: st
         "employee_name": assignee.employee_name if assignee else None,
         "notified": bool(changed and assignee and assignee.employee_id != employee_id_from_token(user)),
         "emailed": emailed,
+    }
+
+
+class PMCadenceOverride(BaseModel):
+    fixture_ids: list[int]
+    # weekly | biweekly | monthly | null/default to clear override
+    cadence: str | None = None
+
+
+@router.put("/fixtures/pm-cadence")
+def set_fixture_pm_cadence(payload: PMCadenceOverride, request: Request, db: Session = Depends(get_db)):
+    """Super Admin: force Weekly / Biweekly / Monthly cadence when production needs faster PM."""
+    user = require_super_admin(request)
+    fixture_ids = sorted(set(payload.fixture_ids or []))
+    if not fixture_ids:
+        raise HTTPException(status_code=400, detail="Pick at least one fixture")
+    if len(fixture_ids) > 2000:
+        raise HTTPException(status_code=400, detail="Too many fixtures in one request (max 2000)")
+
+    try:
+        cadence = normalize_pm_cadence_override(payload.cadence)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    fixtures = db.query(models.Fixture).filter(models.Fixture.fixture_id.in_(fixture_ids)).all()
+    missing = sorted(set(fixture_ids) - {f.fixture_id for f in fixtures})
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Fixtures not found: {missing[:10]}")
+
+    changed = []
+    skipped = []
+    for fixture in fixtures:
+        if not get_pm_types(fixture.test_area, fixture.project_name) and not cadence:
+            # Clearing override on a non-PM fixture is a no-op
+            if (getattr(fixture, "pm_cadence_override", None) or None) != cadence:
+                fixture.pm_cadence_override = cadence
+                changed.append(fixture)
+            continue
+        family_types = get_pm_types(fixture.test_area, fixture.project_name)
+        if cadence and not family_types:
+            # Override only makes sense if the fixture family supports PM
+            skipped.append(fixture.fixture_id)
+            continue
+        if (getattr(fixture, "pm_cadence_override", None) or None) == cadence:
+            continue
+        fixture.pm_cadence_override = cadence
+        changed.append(fixture)
+
+    if changed:
+        label = cadence or "default"
+        names = ", ".join(f.fixture_name for f in changed[:10]) + (" …" if len(changed) > 10 else "")
+        log_action(
+            db,
+            user,
+            "pm_cadence",
+            "fixture",
+            None,
+            f"Set PM cadence to {label} on {len(changed)} fixture(s): {names}",
+            {
+                "fixture_ids": [f.fixture_id for f in changed],
+                "cadence": cadence,
+                "skipped": skipped,
+            },
+        )
+    db.commit()
+    return {
+        "updated": len(changed),
+        "cadence": cadence,
+        "skipped": skipped,
+        "fixtures": [
+            {
+                "fixture_id": f.fixture_id,
+                "fixture_name": f.fixture_name,
+                "pm_cadence_override": getattr(f, "pm_cadence_override", None),
+                "pm_types": resolve_fixture_pm_types(f),
+                "pm_types_default": get_pm_types(f.test_area, f.project_name),
+            }
+            for f in changed
+        ],
     }
 
 
@@ -735,7 +819,7 @@ def get_compliance_trend(
     pairs = []
     for fixture in fixtures:
         baseline = pm_baseline(fixture, tracking_start)
-        for kind in get_pm_types(fixture.test_area, fixture.project_name):
+        for kind in resolve_fixture_pm_types(fixture):
             if not pm_type or kind == pm_type:
                 pairs.append((fixture.fixture_id, kind, baseline))
 

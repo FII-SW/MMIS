@@ -1,30 +1,87 @@
 // src/pages/RequestPage.jsx
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import API from "../api";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
-import { projectRequiresTestArea } from "../utils/inventoryRules";
-import { soleTestAreaForProject } from "../utils/testAreas";
+import RequestTray from "../components/request/RequestTray";
+import { useNotifications } from "../contexts/NotificationContext";
+import { apiErrorMessage } from "../utils/apiError";
+import { fixtureLabelForProject, projectRequiresFixture, projectRequiresTestArea } from "../utils/inventoryRules";
+import { isIcProgrammingProject } from "../utils/icProgramming";
+import { soleTestAreaForProject, usesProjectFixtures } from "../utils/testAreas";
+
+function trayStorageKey(project, testArea) {
+  return `mmis:request-tray:${project || ""}|${testArea || ""}`;
+}
+
+function loadTray(project, testArea) {
+  try {
+    const raw = sessionStorage.getItem(trayStorageKey(project, testArea));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTray(project, testArea, lines) {
+  const key = trayStorageKey(project, testArea);
+  if (!lines.length) {
+    sessionStorage.removeItem(key);
+    return;
+  }
+  sessionStorage.setItem(key, JSON.stringify(lines));
+}
+
+function getImageUrl(imageUrl) {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith("http")) return imageUrl;
+  const apiBaseUrl =
+    import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "/api" : "http://127.0.0.1:8000");
+  return `${apiBaseUrl}${imageUrl}`;
+}
 
 export default function RequestPage() {
   const [items, setItems] = useState([]);
   const [searchInput, setSearchInput] = useState("");
+  const [tray, setTray] = useState([]);
+  const [fixtureId, setFixtureId] = useState("");
+  const [fixtures, setFixtures] = useState([]);
+  const [remarks, setRemarks] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [trayError, setTrayError] = useState("");
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { addNotification } = useNotifications();
 
   const project = params.get("project");
   const test_area = params.get("test_area");
   const presetFixtureId = params.get("fixture_id");
   const fromMaintenance = params.get("from") === "maintenance";
 
-  // Load items from backend with filtering
+  const requiresFixture = projectRequiresFixture(project);
+  const equipmentLabel = fixtureLabelForProject(project);
+  const isIcProgramming = isIcProgrammingProject(project);
+  const projectWideFixtures = usesProjectFixtures(test_area);
+
+  useEffect(() => {
+    setTray(loadTray(project, test_area));
+    setFixtureId(presetFixtureId || "");
+    setRemarks("");
+    setTrayError("");
+  }, [project, test_area, presetFixtureId]);
+
+  useEffect(() => {
+    saveTray(project, test_area, tray);
+  }, [project, test_area, tray]);
+
   useEffect(() => {
     if (!project) {
       setItems([]);
       return;
     }
-
     if (projectRequiresTestArea(project) && !test_area) {
       setItems([]);
       return;
@@ -47,6 +104,17 @@ export default function RequestPage() {
       });
   }, [project, test_area]);
 
+  useEffect(() => {
+    if (!requiresFixture || !project) {
+      setFixtures([]);
+      return;
+    }
+    const fixtureArea = isIcProgramming || projectWideFixtures ? "" : test_area || "";
+    API.get("/fixtures/filter", { params: { project: project || "", test_area: fixtureArea } })
+      .then((res) => setFixtures(res.data || []))
+      .catch(() => setFixtures([]));
+  }, [project, test_area, requiresFixture, projectWideFixtures, isIcProgramming]);
+
   const displayItems = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
     if (!q) return items;
@@ -57,9 +125,11 @@ export default function RequestPage() {
     });
   }, [items, searchInput]);
 
-  const handleSearch = (e) => {
-    setSearchInput(e.target.value);
-  };
+  const trayQtyById = useMemo(() => {
+    const map = new Map();
+    tray.forEach((line) => map.set(line.item_id, line.qty));
+    return map;
+  }, [tray]);
 
   const handleBack = () => {
     if (fromMaintenance && presetFixtureId) {
@@ -69,7 +139,6 @@ export default function RequestPage() {
       navigate(`/dashboard/maintenance/fixture/${presetFixtureId}?${query.toString()}`);
       return;
     }
-    // Keysight (and any single-area project) skips the test-area picker — go to projects.
     if (test_area && !soleTestAreaForProject(project)) {
       navigate(`/dashboard/request/test-area?project=${encodeURIComponent(project)}`);
       return;
@@ -79,73 +148,216 @@ export default function RequestPage() {
 
   const handleSelect = (item) => {
     let url = `/dashboard/request/item/${item.item_id}?project=${encodeURIComponent(project)}`;
-    if (test_area) {
-      url += `&test_area=${encodeURIComponent(test_area)}`;
-    }
-    if (presetFixtureId) {
-      url += `&fixture_id=${encodeURIComponent(presetFixtureId)}`;
-    }
-    if (fromMaintenance) {
-      url += "&from=maintenance";
-    }
+    if (test_area) url += `&test_area=${encodeURIComponent(test_area)}`;
+    if (presetFixtureId) url += `&fixture_id=${encodeURIComponent(presetFixtureId)}`;
+    if (fromMaintenance) url += "&from=maintenance";
     navigate(url);
   };
 
-  const getImageUrl = (imageUrl) => {
-    if (!imageUrl) return null;
-    if (imageUrl.startsWith("http")) return imageUrl;
-    const apiBaseUrl =
-      import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "/api" : "http://127.0.0.1:8000");
-    return `${apiBaseUrl}${imageUrl}`;
+  const addToTray = useCallback((item, addQty = 1) => {
+    const available = Number(item.item_current_quantity) || 0;
+    if (available < 1) return;
+    setTray((prev) => {
+      const existing = prev.find((line) => line.item_id === item.item_id);
+      if (existing) {
+        const nextQty = Math.min(available, existing.qty + addQty);
+        return prev.map((line) =>
+          line.item_id === item.item_id ? { ...line, qty: nextQty, available } : line
+        );
+      }
+      return [
+        ...prev,
+        {
+          item_id: item.item_id,
+          item_name: item.item_name,
+          unit: item.item_unit || "",
+          available,
+          qty: Math.min(available, Math.max(1, addQty)),
+        },
+      ];
+    });
+    setTrayError("");
+  }, []);
+
+  const changeTrayQty = (itemId, qty) => {
+    setTray((prev) =>
+      prev.map((line) => {
+        if (line.item_id !== itemId) return line;
+        const next = Math.max(1, Math.min(line.available, Math.floor(Number(qty) || 1)));
+        return { ...line, qty: next };
+      })
+    );
   };
 
-  const renderItemRow = (item) => (
-    <div
-      key={item.item_id}
-      role="button"
-      tabIndex={0}
-      onClick={() => handleSelect(item)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleSelect(item);
+  const removeFromTray = (itemId) => {
+    setTray((prev) => prev.filter((line) => line.item_id !== itemId));
+  };
+
+  const clearTray = () => {
+    setTray([]);
+    setRemarks("");
+    setTrayError("");
+    if (!presetFixtureId) setFixtureId("");
+  };
+
+  const submitTray = async () => {
+    if (!tray.length) return;
+    if (requiresFixture && !fixtureId) {
+      setTrayError(`Select a ${equipmentLabel.toLowerCase()} before submitting.`);
+      return;
+    }
+    setSubmitting(true);
+    setTrayError("");
+    try {
+      const token = localStorage.getItem("token");
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      const employee_id = payload.employee_id;
+      let ok = 0;
+      const failures = [];
+
+      for (const line of tray) {
+        try {
+          await API.post("/inventory/request", {
+            employee_id,
+            item_id: line.item_id,
+            quantity: line.qty,
+            fixture_id: requiresFixture ? Number(fixtureId) : null,
+            remarks: remarks.trim() || null,
+            test_area: test_area || null,
+            project_name: project,
+            transaction_type: "Request",
+          });
+          ok += 1;
+        } catch (err) {
+          failures.push(`${line.item_name}: ${apiErrorMessage(err, "failed")}`);
         }
-      }}
-      className="p-3 border-b dark:border-gray-600 last:border-b-0 hover:bg-blue-50 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-4 text-left"
-    >
-      {getImageUrl(item.item_image_url) ? (
-        <div className="flex-shrink-0">
-          <img
-            src={getImageUrl(item.item_image_url)}
-            alt={item.item_name}
-            className="w-16 h-16 object-cover rounded border dark:border-gray-600"
-            onError={(e) => {
-              e.target.style.display = "none";
-            }}
-          />
-        </div>
-      ) : (
-        <div className="flex-shrink-0 w-16 h-16 bg-gray-200 dark:bg-gray-600 rounded border dark:border-gray-600 flex items-center justify-center text-gray-400 dark:text-gray-500 text-xs">
-          No Image
-        </div>
-      )}
-      <div className="flex-1 min-w-0">
-        <div className="font-semibold text-gray-800 dark:text-gray-200">{item.item_name}</div>
-        <div className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">{item.item_description}</div>
-        <div className="text-xs text-gray-500 dark:text-gray-400">
-          Qty: {item.item_current_quantity} | Part #: {item.item_part_number}
+      }
+
+      if (ok > 0) {
+        addNotification(
+          `Tray submitted: ${ok} item${ok === 1 ? "" : "s"} requested${
+            failures.length ? ` (${failures.length} failed)` : ""
+          }.`
+        );
+      }
+
+      if (failures.length) {
+        setTrayError(failures.join(" · "));
+        // Drop successful lines; keep failures by reloading stock and filtering
+        const res = await API.get(`/inventory/?project=${encodeURIComponent(project)}${
+          test_area ? `&test_area=${encodeURIComponent(test_area)}` : ""
+        }`);
+        const fresh = Array.isArray(res.data) ? res.data : [];
+        setItems(fresh);
+        const failedNames = new Set(
+          failures.map((f) => f.split(":")[0])
+        );
+        setTray((prev) =>
+          prev
+            .filter((line) => failedNames.has(line.item_name))
+            .map((line) => {
+              const item = fresh.find((i) => i.item_id === line.item_id);
+              return item
+                ? { ...line, available: item.item_current_quantity || 0 }
+                : line;
+            })
+        );
+      } else {
+        clearTray();
+        if (fromMaintenance && presetFixtureId) {
+          const query = new URLSearchParams();
+          if (project) query.set("project", project);
+          if (test_area) query.set("test_area", test_area);
+          query.set("tab", "spare-parts");
+          navigate(`/dashboard/maintenance/fixture/${presetFixtureId}?${query.toString()}`);
+        } else {
+          navigate("/dashboard");
+        }
+      }
+    } catch (err) {
+      setTrayError(apiErrorMessage(err, "Could not submit tray."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const renderItemRow = (item) => {
+    const available = Number(item.item_current_quantity) || 0;
+    const inTray = trayQtyById.get(item.item_id) || 0;
+    const oos = available < 1;
+
+    return (
+      <div
+        key={item.item_id}
+        className="flex items-center gap-3 border-b p-3 text-left last:border-b-0 dark:border-gray-600"
+      >
+        <button
+          type="button"
+          onClick={() => handleSelect(item)}
+          className="flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left hover:bg-blue-50/70 dark:hover:bg-gray-600/50"
+        >
+          {getImageUrl(item.item_image_url) ? (
+            <img
+              src={getImageUrl(item.item_image_url)}
+              alt=""
+              className="h-16 w-16 flex-shrink-0 rounded border object-cover dark:border-gray-600"
+              onError={(e) => {
+                e.target.style.display = "none";
+              }}
+            />
+          ) : (
+            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded border bg-gray-200 text-xs text-gray-400 dark:border-gray-600 dark:bg-gray-600 dark:text-gray-500">
+              No Image
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-gray-800 dark:text-gray-200">{item.item_name}</div>
+            <div className="line-clamp-2 text-sm text-gray-700 dark:text-gray-300">
+              {item.item_description}
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              Qty: {available}
+              {oos ? " · Out of stock" : ""} | Part #: {item.item_part_number}
+              {inTray > 0 ? (
+                <span className="ml-2 font-semibold text-blue-600 dark:text-blue-400">
+                  · In tray ×{inTray}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </button>
+
+        <div className="flex flex-shrink-0 flex-col items-stretch gap-1 sm:flex-row">
+          <button
+            type="button"
+            disabled={oos || submitting}
+            onClick={() => addToTray(item, 1)}
+            className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40"
+            title="Add 1 to tray"
+          >
+            + Tray
+          </button>
+          <button
+            type="button"
+            disabled={oos || available < 5 || submitting}
+            onClick={() => addToTray(item, 5)}
+            className="rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-gray-700"
+            title="Add 5 to tray"
+          >
+            +5
+          </button>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className="min-h-0 flex flex-col bg-transparent transition-colors">
+    <div className="flex min-h-0 flex-col bg-transparent transition-colors">
       <Header />
 
       <PageHeaderWithBack title="Search Inventory" onBack={handleBack} />
 
-      <p className="text-center mt-4 text-gray-700 dark:text-gray-300 font-semibold text-lg px-4">
+      <p className="mt-4 px-4 text-center text-lg font-semibold text-gray-700 dark:text-gray-300">
         Project: <span className="text-blue-600 dark:text-blue-400">{project}</span>
         {test_area && (
           <>
@@ -154,45 +366,44 @@ export default function RequestPage() {
           </>
         )}
       </p>
+      <p className="mt-1 px-4 text-center text-xs text-slate-500 dark:text-gray-400">
+        Use <strong>+ Tray</strong> to build a kit, or open an item for the full request form.
+      </p>
 
-      <div className="p-6 pt-2 rounded-lg w-full max-w-4xl mx-auto mt-2 flex-1 min-h-0 flex flex-col">
+      <div
+        className={`mx-auto mt-2 flex w-full max-w-4xl flex-1 min-h-0 flex-col rounded-lg p-6 pt-2 ${
+          tray.length ? "pb-36" : ""
+        }`}
+      >
         <input
           type="search"
-          className="w-full p-3 pl-3 pr-3 border-2 border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg shadow-sm transition-all"
+          className="w-full rounded-lg border-2 border-gray-300 bg-white p-3 shadow-sm transition-all dark:border-gray-600 dark:bg-gray-700 dark:text-white"
           placeholder="Search"
           aria-label="Search box"
           value={searchInput}
-          onChange={handleSearch}
+          onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="off"
         />
 
-        {/* Full inventory visible immediately — search narrows the list */}
         {items.length > 0 && (
           <div className="mt-6">
-            <div className="flex items-center justify-between mb-2 px-0.5 gap-2">
+            <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 Showing{" "}
                 <strong className="text-gray-800 dark:text-gray-200">{displayItems.length}</strong>
-                {searchInput.trim() ? (
-                  <>
-                    {" "}
-                    of {items.length} items
-                  </>
-                ) : (
-                  ` item${items.length !== 1 ? "s" : ""}`
-                )}
+                {searchInput.trim() ? <> of {items.length} items</> : ` item${items.length !== 1 ? "s" : ""}`}
               </span>
               {searchInput.trim() && displayItems.length === 0 && (
                 <button
                   type="button"
                   onClick={() => setSearchInput("")}
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-sm text-blue-600 hover:underline dark:text-blue-400"
                 >
                   Clear search
                 </button>
               )}
             </div>
-            <div className="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-600 rounded-lg shadow-md max-h-[min(70vh,560px)] overflow-y-auto">
+            <div className="max-h-[min(70vh,560px)] overflow-y-auto rounded-lg border-2 border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-800">
               {displayItems.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 dark:text-gray-400">
                   No items match your search. Clear search to see all items.
@@ -205,12 +416,29 @@ export default function RequestPage() {
         )}
 
         {items.length === 0 && project && (
-          <div className="mt-6 p-8 text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-600">
+          <div className="mt-6 rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400">
             No items found for this project
             {test_area ? " and test area" : ""}.
           </div>
         )}
       </div>
+
+      <RequestTray
+        lines={tray}
+        onChangeQty={changeTrayQty}
+        onRemove={removeFromTray}
+        onClear={clearTray}
+        onSubmit={submitTray}
+        submitting={submitting}
+        requiresFixture={requiresFixture}
+        equipmentLabel={equipmentLabel}
+        fixtures={fixtures}
+        fixtureId={fixtureId}
+        onFixtureChange={setFixtureId}
+        remarks={remarks}
+        onRemarksChange={setRemarks}
+        error={trayError}
+      />
     </div>
   );
 }

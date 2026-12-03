@@ -166,7 +166,6 @@ export default function FixturePMTable({
               <SortHeader label="Category" column="category" {...sortProps} className="w-24" />
               <SortHeader label="Status" column="lifecycle" {...sortProps} className="w-36" />
               <SortHeader label="Line" column="line" {...sortProps} className="w-24" />
-              <SortHeader label="Manufacturer" column="manufacturer" {...sortProps} className="w-44" />
               {pmTypes.map((type) => (
                 <th
                   key={type}
@@ -243,13 +242,6 @@ export default function FixturePMTable({
                       <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 align-top max-w-[11rem]">
-                    {fx.manufacturer ? (
-                      <Tag>{fx.manufacturer}</Tag>
-                    ) : (
-                      <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
-                    )}
-                  </td>
                   {pmTypes.map((type) => (
                     <td key={type} className="px-2 py-1.5 align-top">
                       <PMCell entry={pm.status?.[type]} type={type} onRecord={(t) => onOpen(fx, t)} />
@@ -312,7 +304,6 @@ export default function FixturePMTable({
                   {fx.category && <Tag tone="teal">{fx.category}</Tag>}
                   <LifecycleCell status={fx.lifecycle_status} holdReason={fx.hold_reason} />
                   {fx.production_line && <Tag tone="blue">{fx.production_line}</Tag>}
-                  {fx.manufacturer && <Tag>{fx.manufacturer}</Tag>}
                 </div>
                 </button>
               </div>

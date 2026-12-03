@@ -54,6 +54,8 @@ class Fixture(Base):
     pm_assigned_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True, index=True)
     pm_assigned_at = Column(DateTime(timezone=True), nullable=True)
     pm_assigned_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+    # Super Admin override: weekly | biweekly | monthly (null = family default)
+    pm_cadence_override = Column(String(20), nullable=True, index=True)
 
     # Relationship: one fixture → many transactions
     transactions = relationship("Transaction", back_populates="fixture")
@@ -305,3 +307,21 @@ class ProjectDocument(Base):
     pinned_at = Column(DateTime(timezone=True), nullable=True)
     uploaded_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PurchaseRequisition(Base):
+    """Purchase requisition (PR) raised against a low-stock inventory item."""
+
+    __tablename__ = "purchase_requisitions"
+
+    pr_id = Column(Integer, primary_key=True, index=True)
+    item_id = Column(Integer, ForeignKey("inventory.item_id"), nullable=False, index=True)
+    pr_number = Column(String(100), nullable=True, index=True)
+    quantity_requested = Column(Integer, nullable=False)
+    details = Column(Text, nullable=True)
+    vendor = Column(String(150), nullable=True)
+    # open | ordered | received | cancelled
+    status = Column(String(20), nullable=False, default="open", server_default="open", index=True)
+    raised_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

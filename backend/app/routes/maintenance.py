@@ -30,6 +30,7 @@ from ..utils.pm_checklists import (
     RESULT_VALUES,
     get_checklist,
     get_pm_types,
+    resolve_fixture_pm_types,
 )
 from ..utils.app_settings import get_setting
 from ..utils.fixture_lifecycle import (
@@ -184,6 +185,9 @@ def _serialize_fixture(fixture: models.Fixture, assignees: dict[int, str] | None
         "pm_assigned_to": (assignees or {}).get(assigned_id) if assigned_id else None,
         "pm_assigned_at": getattr(fixture, "pm_assigned_at", None) if assigned_id else None,
         "pm_assigned_by": (assignees or {}).get(assigned_by_id) if assigned_by_id else None,
+        "pm_cadence_override": getattr(fixture, "pm_cadence_override", None) or None,
+        "pm_types": resolve_fixture_pm_types(fixture),
+        "pm_types_default": get_pm_types(fixture.test_area, fixture.project_name),
     }
 
 
@@ -403,7 +407,7 @@ def _fixture_pm(
     now: datetime,
     tracking_start: datetime | None = None,
 ) -> dict:
-    pm_types = get_pm_types(fixture.test_area, fixture.project_name)
+    pm_types = resolve_fixture_pm_types(fixture)
     baseline = pm_baseline(fixture, tracking_start)
     status = {
         pm_type: _pm_entry(
@@ -439,13 +443,24 @@ def get_pm_checklist(
     pm_type: str,
     test_area: str | None = None,
     project: str | None = None,
+    fixture_id: int | None = None,
     db: Session = Depends(get_db),
 ):
+    allow_borrow = False
+    if fixture_id is not None:
+        fixture = _get_fixture_or_404(db, fixture_id)
+        test_area = fixture.test_area
+        project = fixture.project_name
+        allow_borrow = bool(getattr(fixture, "pm_cadence_override", None))
     try:
-        checklist = get_checklist(pm_type, test_area, db, project_name=project)
+        checklist = get_checklist(
+            pm_type, test_area, db, project_name=project, allow_borrow=allow_borrow
+        )
     except Exception:
         # Template overlay failed — still serve the built-in checklist.
-        checklist = get_checklist(pm_type, test_area, db=None, project_name=project)
+        checklist = get_checklist(
+            pm_type, test_area, db=None, project_name=project, allow_borrow=allow_borrow
+        )
     if not checklist:
         raise HTTPException(
             status_code=404,
@@ -484,7 +499,7 @@ def get_pm_overview(
     now = datetime.now(timezone.utc)
     tracking_start = _pm_tracking_start(db)
     latest_map = _latest_pm_records(
-        db, [f.fixture_id for f in fixtures if get_pm_types(f.test_area, f.project_name)]
+        db, [f.fixture_id for f in fixtures if resolve_fixture_pm_types(f)]
     )
 
     assignees = assignee_names(db, fixtures)
@@ -518,7 +533,7 @@ def get_my_pm_fixtures(request: Request, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     tracking_start = _pm_tracking_start(db)
     latest_map = _latest_pm_records(
-        db, [f.fixture_id for f in fixtures if get_pm_types(f.test_area, f.project_name)]
+        db, [f.fixture_id for f in fixtures if resolve_fixture_pm_types(f)]
     )
     assignees = assignee_names(db, fixtures)
 
@@ -876,8 +891,18 @@ def create_pm_record(
 
     pm_type = payload.pm_type.strip().lower()
     label = PM_TYPE_LABELS.get(pm_type, pm_type)
+    allowed = resolve_fixture_pm_types(fixture)
+    if pm_type not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{label} is not the active cadence for this fixture",
+        )
     checklist = get_checklist(
-        pm_type, fixture.test_area, db, project_name=fixture.project_name
+        pm_type,
+        fixture.test_area,
+        db,
+        project_name=fixture.project_name,
+        allow_borrow=bool(getattr(fixture, "pm_cadence_override", None)),
     )
     if not checklist:
         raise HTTPException(

@@ -12,7 +12,7 @@ from .. import models
 from ..database import get_db
 from ..utils.auth_deps import get_current_user
 from ..utils.roles import is_admin
-from ..utils.pm_checklists import PM_COVERS, PM_TYPE_LABELS, get_pm_types
+from ..utils.pm_checklists import PM_COVERS, PM_TYPE_LABELS, get_pm_types, resolve_fixture_pm_types
 from ..utils.fixture_lifecycle import pm_active_sql_filter
 from ..utils.pm_schedule import pm_due_at
 from .maintenance import (
@@ -324,7 +324,7 @@ def get_pm_report(
     pairs = []
     for fixture in fixtures:
         baseline = pm_baseline(fixture, tracking_start)
-        for kind in get_pm_types(fixture.test_area, fixture.project_name):
+        for kind in resolve_fixture_pm_types(fixture):
             if not pm_type or kind == pm_type:
                 pairs.append((fixture, kind, baseline))
 

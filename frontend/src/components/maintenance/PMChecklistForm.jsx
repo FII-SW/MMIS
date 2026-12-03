@@ -62,7 +62,11 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
     setLoadError("");
     setResults({});
     API.get(`/maintenance/checklists/${pmType}`, {
-      params: { test_area: fixture.test_area, project: fixture.project_name },
+      params: {
+        test_area: fixture.test_area,
+        project: fixture.project_name,
+        fixture_id: fixture.fixture_id,
+      },
     })
       .then((res) => {
         setChecklist(res.data);

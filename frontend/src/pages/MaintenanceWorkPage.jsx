@@ -73,7 +73,6 @@ const COMPARATORS = {
     naturalCompare(a.lifecycle_status || "production", b.lifecycle_status || "production") ||
     naturalCompare(a.fixture_name, b.fixture_name),
   line: textCompare("production_line"),
-  manufacturer: textCompare("manufacturer"),
 };
 
 const SORT_OPTIONS = [
@@ -82,7 +81,6 @@ const SORT_OPTIONS = [
   { value: "lifecycle", label: "Status (Production / Hold)" },
   { value: "category", label: "Category" },
   { value: "line", label: "Production line" },
-  { value: "manufacturer", label: "Manufacturer" },
 ];
 
 function StatusPill({ label, value, active, onClick, meta }) {

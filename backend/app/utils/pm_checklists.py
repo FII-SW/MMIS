@@ -345,6 +345,42 @@ def get_pm_types(test_area: str | None, project_name: str | None = None) -> list
     return [pm_type for pm_type in PM_TYPES if pm_type in _CHECKLISTS[family]]
 
 
+def normalize_pm_cadence_override(value: str | None) -> str | None:
+    """Return weekly|biweekly|monthly or None (family default)."""
+    if value is None:
+        return None
+    text = str(value).strip().lower().replace(" ", "_").replace("-", "_")
+    if text in ("", "default", "none", "null", "family"):
+        return None
+    if text not in PM_TYPES:
+        raise ValueError(
+            f"PM cadence must be weekly, biweekly, monthly, or default (got {value!r})"
+        )
+    return text
+
+
+def resolve_fixture_pm_types(fixture) -> list[str]:
+    """PM types for a fixture, honoring Super Admin cadence override when set."""
+    override = normalize_pm_cadence_override(getattr(fixture, "pm_cadence_override", None))
+    if not override:
+        return get_pm_types(getattr(fixture, "test_area", None), getattr(fixture, "project_name", None))
+    family = _family(getattr(fixture, "test_area", None))
+    if not family or not _project_allows_family(family, getattr(fixture, "project_name", None)):
+        return []
+    return [override]
+
+
+def _borrow_family_checklist(family: str, pm_type: str) -> tuple[dict | None, str | None]:
+    """Prefer exact type; otherwise borrow another checklist in the same family."""
+    family_map = _CHECKLISTS.get(family) or {}
+    if pm_type in family_map:
+        return family_map[pm_type], pm_type
+    for fallback in ("monthly", "biweekly", "weekly", "quarterly"):
+        if fallback in family_map:
+            return family_map[fallback], fallback
+    return None, None
+
+
 _ITEM_ID = re.compile(r"^[a-z][a-z0-9_]{0,48}$")
 
 
@@ -482,16 +518,30 @@ def get_checklist(
     test_area: str | None,
     db=None,
     project_name: str | None = None,
+    *,
+    allow_borrow: bool = False,
 ) -> dict | None:
-    """Return the checklist for a PM type, test area, and project — or None when not configured."""
+    """Return the checklist for a PM type, test area, and project — or None when not configured.
+
+    When allow_borrow=True (cadence override), a family without that exact checklist
+    can reuse another checklist in the same family (e.g. ICT monthly tasks on a weekly cadence).
+    """
     pm_type = (pm_type or "").strip().lower()
     family = _family(test_area)
     if not family or not _project_allows_family(family, project_name):
         return None
     config = _CHECKLISTS.get(family, {}).get(pm_type)
+    borrowed_from = None
+    if config:
+        template_type = pm_type
+    elif allow_borrow:
+        config, template_type = _borrow_family_checklist(family, pm_type)
+        borrowed_from = template_type if template_type and template_type != pm_type else None
+    else:
+        template_type = pm_type
     if not config:
         return None
-    saved = _saved_body(db, family, pm_type)
+    saved = _saved_body(db, family, template_type or pm_type)
     if saved:
         config = _apply_saved(config, saved)
 
@@ -503,16 +553,18 @@ def get_checklist(
 
     return {
         "pm_type": pm_type,
-        "label": PM_TYPE_LABELS[pm_type],
+        "label": PM_TYPE_LABELS.get(pm_type, pm_type),
         "title": config["title"],
         "description": config.get("description"),
         "summary": config["summary"],
         "reference": config["reference"],
         "note": config["note"],
         "indysoft_note": INDYSOFT_NOTE,
-        "interval_days": PM_INTERVAL_DAYS[pm_type],
+        "interval_days": PM_INTERVAL_DAYS.get(pm_type, 30),
         "items": items,
         # Maintenance type, activation counter, commodity replacement and downtime are required.
         "requires_details": bool(config.get("details")),
         "maintenance_types": [{"value": k, "label": v} for k, v in MAINTENANCE_TYPES.items()],
+        "borrowed_checklist": bool(borrowed_from),
+        "borrowed_from": borrowed_from,
     }
