@@ -264,11 +264,25 @@ export default function RestockNewStockPage() {
                   <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.item_name}</p>
                 )}
               </div>
-              <div>
+              <div className="relative z-30">
                 <RequiredLabel>Project Name</RequiredLabel>
                 <ProjectSelector
                   value={formData.project_name}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const projectName = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      project_name: projectName,
+                      test_area: "",
+                    }));
+                    setFieldErrors((prev) => {
+                      if (!prev.project_name && !prev.test_area) return prev;
+                      const next = { ...prev };
+                      delete next.project_name;
+                      delete next.test_area;
+                      return next;
+                    });
+                  }}
                   placeholder="Select Project Name"
                   inputClassName={fieldClass("project_name")}
                   required

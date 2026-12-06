@@ -67,20 +67,12 @@ export default function Layout({ children }) {
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
+      // Inventory vs PM kept separate so the sidebar stays simple.
+      ...(isAdmin ? [{ path: "/dashboard/fixtures", label: "Fixtures" }] : []),
       {
-        // Sits under Servers: inventory (Fixtures) then PM workflow.
-        path: isAdmin ? "/dashboard/fixtures" : "/dashboard/maintenance",
+        path: "/dashboard/maintenance",
         label: "Fixture Maintenance",
         children: [
-          ...(isAdmin
-            ? [
-                {
-                  path: "/dashboard/fixtures",
-                  label: "Fixtures",
-                  match: ["/dashboard/fixtures"],
-                },
-              ]
-            : []),
           {
             path: "/dashboard/maintenance",
             label: "PM by project",
@@ -90,10 +82,15 @@ export default function Layout({ children }) {
               "/dashboard/maintenance/fixture",
             ],
           },
-          ...(viewer
-            ? []
-            : [{ path: "/dashboard/maintenance/dashboard?tab=mine", label: "My PMs", tab: "mine", badgeKey: "assignments" }]),
-          { path: "/dashboard/maintenance/dashboard", label: "PM Dashboard", tab: null, notTabs: ["mine"] },
+          {
+            // Opens My PMs for editors; My PMs is a tab inside the dashboard page.
+            path: viewer
+              ? "/dashboard/maintenance/dashboard"
+              : "/dashboard/maintenance/dashboard?tab=mine",
+            label: "PM Dashboard",
+            match: ["/dashboard/maintenance/dashboard"],
+            badgeKey: viewer ? undefined : "assignments",
+          },
         ],
       },
     ];

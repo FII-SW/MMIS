@@ -7,7 +7,7 @@ import BulkDescriptorEditor from "../components/maintenance/BulkDescriptorEditor
 import FixturePMTable from "../components/maintenance/FixturePMTable";
 import FloorOpsWorkBanner from "../components/maintenance/FloorOpsWorkBanner";
 import useStickyState from "../components/maintenance/useStickyState";
-import { isAdminUser } from "../utils/auth";
+import { isAdminUser, isViewerUser } from "../utils/auth";
 import {
   FIXTURE_MAINTENANCE_TITLE,
   MAINTENANCE_DASHBOARD_URL,
@@ -140,6 +140,7 @@ export default function MaintenanceWorkPage() {
   const [showBulkPause, setShowBulkPause] = useState(false);
   const [bulkPauseReason, setBulkPauseReason] = useState("");
   const isAdmin = isAdminUser();
+  const canPausePm = !isViewerUser();
 
   const handleBulkSaved = async (updates) => {
     setBulkEditing(false);
@@ -663,7 +664,7 @@ export default function MaintenanceWorkPage() {
           </div>
         ) : (
           <>
-            {isAdmin && (
+            {canPausePm && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900/40">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -781,7 +782,7 @@ export default function MaintenanceWorkPage() {
               sortDir={sortDir}
               onSort={handleSort}
               onOpen={openFixture}
-              selectable={isAdmin}
+              selectable={canPausePm}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
               onToggleSelectAll={toggleSelectAllPage}

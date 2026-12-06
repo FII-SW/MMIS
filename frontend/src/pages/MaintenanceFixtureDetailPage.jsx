@@ -22,7 +22,7 @@ import PMIssuesList from "../components/maintenance/PMIssuesList";
 import PMAssignmentCard from "../components/maintenance/PMAssignmentCard";
 import { FIXTURE_MAINTENANCE_TITLE, MAINTENANCE_PROJECTS_URL, fixtureListUrl, testAreaUrl } from "../components/maintenance/links";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
-import { isAdminUser, isViewerUser } from "../utils/auth";
+import { isViewerUser } from "../utils/auth";
 import { useNotifications } from "../contexts/NotificationContext";
 
 const NEXT_ACTION_TONE = {
@@ -82,7 +82,6 @@ export default function MaintenanceFixtureDetailPage() {
   const [openIssues, setOpenIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const isAdmin = isAdminUser();
   const viewOnly = isViewerUser();
 
   const pmTypes = pmStatus?.pm_types || [];
@@ -275,7 +274,7 @@ export default function MaintenanceFixtureDetailPage() {
         <PMPauseControl
           fixtureId={fixture.fixture_id}
           status={pmStatus}
-          isAdmin={isAdmin}
+          canPause={!viewOnly}
           onChanged={handlePauseChanged}
         />
 

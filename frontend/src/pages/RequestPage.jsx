@@ -1,5 +1,5 @@
 // src/pages/RequestPage.jsx
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import API from "../api";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
@@ -52,6 +52,9 @@ export default function RequestPage() {
   const [remarks, setRemarks] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [trayError, setTrayError] = useState("");
+  const [trayPulse, setTrayPulse] = useState(false);
+  const [justAddedId, setJustAddedId] = useState(null);
+  const pulseTimer = useRef(null);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { addNotification } = useNotifications();
@@ -177,6 +180,13 @@ export default function RequestPage() {
       ];
     });
     setTrayError("");
+    setJustAddedId(item.item_id);
+    setTrayPulse(true);
+    if (pulseTimer.current) window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => {
+      setTrayPulse(false);
+      setJustAddedId(null);
+    }, 900);
   }, []);
 
   const changeTrayQty = (itemId, qty) => {
@@ -285,67 +295,110 @@ export default function RequestPage() {
     const available = Number(item.item_current_quantity) || 0;
     const inTray = trayQtyById.get(item.item_id) || 0;
     const oos = available < 1;
+    const justAdded = justAddedId === item.item_id;
 
     return (
       <div
         key={item.item_id}
-        className="flex items-center gap-3 border-b p-3 text-left last:border-b-0 dark:border-gray-600"
+        className={`flex items-center gap-3 border-b p-3 text-left last:border-b-0 dark:border-gray-600 ${
+          inTray
+            ? "bg-emerald-50/50 dark:bg-emerald-950/15"
+            : justAdded
+              ? "bg-emerald-50 dark:bg-emerald-950/25"
+              : ""
+        }`}
       >
         <button
           type="button"
           onClick={() => handleSelect(item)}
-          className="flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left hover:bg-blue-50/70 dark:hover:bg-gray-600/50"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left hover:bg-blue-50/70 dark:hover:bg-gray-600/50"
+          title="Open full request form"
         >
           {getImageUrl(item.item_image_url) ? (
             <img
               src={getImageUrl(item.item_image_url)}
               alt=""
-              className="h-16 w-16 flex-shrink-0 rounded border object-cover dark:border-gray-600"
+              className="h-14 w-14 flex-shrink-0 rounded-lg border object-cover dark:border-gray-600"
               onError={(e) => {
                 e.target.style.display = "none";
               }}
             />
           ) : (
-            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded border bg-gray-200 text-xs text-gray-400 dark:border-gray-600 dark:bg-gray-600 dark:text-gray-500">
-              No Image
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-lg border bg-gray-100 text-[10px] text-gray-400 dark:border-gray-600 dark:bg-gray-600 dark:text-gray-500">
+              No img
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-gray-800 dark:text-gray-200">{item.item_name}</div>
-            <div className="line-clamp-2 text-sm text-gray-700 dark:text-gray-300">
-              {item.item_description}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
-              Qty: {available}
-              {oos ? " · Out of stock" : ""} | Part #: {item.item_part_number}
-              {inTray > 0 ? (
-                <span className="ml-2 font-semibold text-blue-600 dark:text-blue-400">
-                  · In tray ×{inTray}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-gray-800 dark:text-gray-200">{item.item_name}</span>
+              {inTray > 0 && (
+                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                  In tray ×{inTray}
                 </span>
-              ) : null}
+              )}
+            </div>
+            <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              Stock <strong className={oos ? "text-red-600" : "text-gray-800 dark:text-gray-200"}>{available}</strong>
+              {item.item_unit ? ` ${item.item_unit}` : ""}
+              {" · "}Part {item.item_part_number || "—"}
             </div>
           </div>
         </button>
 
-        <div className="flex flex-shrink-0 flex-col items-stretch gap-1 sm:flex-row">
-          <button
-            type="button"
-            disabled={oos || submitting}
-            onClick={() => addToTray(item, 1)}
-            className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40"
-            title="Add 1 to tray"
-          >
-            + Tray
-          </button>
-          <button
-            type="button"
-            disabled={oos || available < 5 || submitting}
-            onClick={() => addToTray(item, 5)}
-            className="rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-gray-700"
-            title="Add 5 to tray"
-          >
-            +5
-          </button>
+        <div className="flex flex-shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {inTray > 0 ? (
+            <>
+              <button
+                type="button"
+                disabled={submitting || inTray <= 1}
+                onClick={() => changeTrayQty(item.item_id, inTray - 1)}
+                className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-lg font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                aria-label="Decrease qty"
+              >
+                −
+              </button>
+              <span className="min-w-[1.75rem] text-center text-sm font-bold text-slate-900 dark:text-white">
+                {inTray}
+              </span>
+              <button
+                type="button"
+                disabled={submitting || inTray >= available}
+                onClick={() => addToTray(item, 1)}
+                className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-lg font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                aria-label="Increase qty"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => removeFromTray(item.item_id)}
+                className="ml-0.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+              >
+                Remove
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={oos || submitting}
+                onClick={() => addToTray(item, 1)}
+                className="h-9 rounded-lg bg-emerald-600 px-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40"
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                disabled={oos || available < 5 || submitting}
+                onClick={() => addToTray(item, 5)}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                title="Add 5"
+              >
+                +5
+              </button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -367,12 +420,13 @@ export default function RequestPage() {
         )}
       </p>
       <p className="mt-1 px-4 text-center text-xs text-slate-500 dark:text-gray-400">
-        Use <strong>+ Tray</strong> to build a kit, or open an item for the full request form.
+        Tap <strong>Add</strong> to put items in the tray. Adjust qty on the row, then Submit.
+        Tap the item name for the full form.
       </p>
 
       <div
-        className={`mx-auto mt-2 flex w-full max-w-4xl flex-1 min-h-0 flex-col rounded-lg p-6 pt-2 ${
-          tray.length ? "pb-36" : ""
+        className={`mx-auto mt-2 flex w-full max-w-4xl flex-1 min-h-0 flex-col rounded-lg p-4 pt-2 sm:p-6 ${
+          tray.length ? "pb-24" : ""
         }`}
       >
         <input
@@ -438,6 +492,7 @@ export default function RequestPage() {
         remarks={remarks}
         onRemarksChange={setRemarks}
         error={trayError}
+        pulse={trayPulse}
       />
     </div>
   );

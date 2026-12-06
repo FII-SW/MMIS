@@ -147,72 +147,85 @@ export default function ProjectSelector({
     setShowDropdown(true);
   };
 
-  const handleInputBlur = () => {
-    // Delay to allow click events on dropdown items
-    setTimeout(() => setShowDropdown(false), 200);
-  };
-
   const resolvedInputClass = inputClassName || className || DEFAULT_INPUT_CLASS;
 
+  // mousedown + preventDefault keeps focus long enough for the option to register
+  // (blur-before-click was closing the menu and blocking selection).
+  const pickOnMouseDown = (project) => (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    handleSelect(project);
+  };
+
   return (
-    <div className="relative w-full" ref={containerRef}>
+    <div className="relative z-20 w-full" ref={containerRef}>
       <input
         type="text"
         value={searchValue}
         onChange={handleInputChange}
         onFocus={handleInputFocus}
-        onBlur={handleInputBlur}
         placeholder={placeholder}
         className={resolvedInputClass}
         required={required}
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={showDropdown}
       />
       {showDropdown && (
-        <div className="dropdown-menu absolute left-0 right-0 mt-1 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-lg shadow-xl max-h-60 overflow-y-auto z-50 transition-colors">
-          {/* Clear option (for filters) */}
+        <div className="dropdown-menu absolute left-0 right-0 z-[80] mt-1 max-h-60 overflow-y-auto rounded-lg border-2 border-gray-200 bg-white shadow-xl transition-colors dark:border-gray-600 dark:bg-gray-700">
           {value && (
             <div
-              onClick={() => handleSelect("")}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer text-sm text-gray-800 dark:text-gray-200 border-b dark:border-gray-600 transition-colors"
+              onMouseDown={pickOnMouseDown("")}
+              className="cursor-pointer border-b p-2 text-sm text-gray-800 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600"
             >
-              Clear Filter
+              Clear
             </div>
           )}
-          
-          {/* Add New option */}
+
           {showAddNew && isNewProject && (
             <div
-              onClick={(e) => {
+              onMouseDown={(e) => {
+                e.preventDefault();
                 e.stopPropagation();
                 handleAddNew();
               }}
-              className="p-3 border-b dark:border-gray-600 hover:bg-green-50 dark:hover:bg-green-900/20 cursor-pointer text-green-600 dark:text-green-400 font-semibold transition-colors flex items-center gap-2"
+              className="flex cursor-pointer items-center gap-2 border-b p-3 font-semibold text-green-600 transition-colors hover:bg-green-50 dark:border-gray-600 dark:text-green-400 dark:hover:bg-green-900/20"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              Add "{searchValue.trim()}" as new project
+              Add &quot;{searchValue.trim()}&quot; as new project
             </div>
           )}
-          
-          {/* Existing projects */}
+
           {filteredProjects.length > 0 ? (
             filteredProjects.map((project) => (
               <div
                 key={project}
-                onClick={() => handleSelect(project)}
-                className={`p-3 border-b dark:border-gray-600 hover:bg-blue-50 dark:hover:bg-gray-600 cursor-pointer text-gray-800 dark:text-gray-200 transition-colors flex items-center justify-between group ${
+                onMouseDown={pickOnMouseDown(project)}
+                className={`group flex cursor-pointer items-center justify-between border-b p-3 text-gray-800 transition-colors hover:bg-blue-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600 ${
                   value === project ? "bg-blue-100 dark:bg-blue-900/30" : ""
                 }`}
               >
                 <span className="flex-1">{project}</span>
                 {isCustomProject(project) && (
                   <button
-                    onClick={(e) => handleDeleteProject(project, e)}
-                    className="ml-2 p-1 text-red-500 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleDeleteProject(project, e);
+                    }}
+                    className="ml-2 rounded p-1 text-red-500 opacity-0 transition-opacity hover:bg-red-100 group-hover:opacity-100 dark:text-red-400 dark:hover:bg-red-900/20"
                     title="Delete project"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      />
                     </svg>
                   </button>
                 )}
@@ -222,16 +235,17 @@ export default function ProjectSelector({
             <div className="p-3 text-gray-500 dark:text-gray-400">
               {showAddNew && searchValue.trim() ? (
                 <div
-                  onClick={(e) => {
+                  onMouseDown={(e) => {
+                    e.preventDefault();
                     e.stopPropagation();
                     handleAddNew();
                   }}
-                  className="hover:bg-green-50 dark:hover:bg-green-900/20 cursor-pointer text-green-600 dark:text-green-400 font-semibold transition-colors flex items-center gap-2 p-2 rounded"
+                  className="flex cursor-pointer items-center gap-2 rounded p-2 font-semibold text-green-600 transition-colors hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
-                  Add "{searchValue.trim()}" as new project
+                  Add &quot;{searchValue.trim()}&quot; as new project
                 </div>
               ) : (
                 "No matches found"

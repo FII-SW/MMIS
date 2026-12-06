@@ -4,7 +4,7 @@ import { formatDate } from "./formatDate";
 
 const REASON_SUGGESTIONS = ["Spare / not in use", "Down for repair", "Sent out for rework", "Line not running"];
 
-export default function PMPauseControl({ fixtureId, status, isAdmin, onChanged }) {
+export default function PMPauseControl({ fixtureId, status, canPause = false, onChanged }) {
   const [editing, setEditing] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,7 +41,7 @@ export default function PMPauseControl({ fixtureId, status, isAdmin, onChanged }
           </p>
           {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
         </div>
-        {isAdmin && (
+        {canPause && (
           <button
             type="button"
             onClick={() => submit(false)}
@@ -55,7 +55,7 @@ export default function PMPauseControl({ fixtureId, status, isAdmin, onChanged }
     );
   }
 
-  if (!isAdmin) return null;
+  if (!canPause) return null;
 
   if (!editing) {
     return (

@@ -271,7 +271,7 @@ export const HELP_ARTICLES = [
         label: "Fixture out of service (pause PM)",
         description: "Stop PM reminders while a fixture is broken or away (admin).",
         steps: [
-          "Admins: open the fixture page and click ⏸ Pause PM (fixture out of service).",
+          "Open the fixture page and click ⏸ Pause PM (fixture out of service).",
           "Enter a reason (required), e.g. Sent for repair, then click Pause PM.",
           "Paused fixtures show grey “PM paused” and are not counted as overdue.",
           "When the fixture is back, click ▶ Resume PM. The next PM is due by the end of that work week (Monthly: by the end of that month).",

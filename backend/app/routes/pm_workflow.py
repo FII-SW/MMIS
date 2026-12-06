@@ -120,8 +120,8 @@ def _apply_pm_pause(fixture, *, paused: bool, reason: str | None, employee_id: i
 
 @router.patch("/fixtures/{fixture_id}/pm-pause")
 def set_pm_pause(fixture_id: int, payload: PauseUpdate, request: Request, db: Session = Depends(get_db)):
-    """Pause PM for an out-of-service fixture (admin). Resuming restarts the PM clock."""
-    user = require_admin(request)
+    """Pause PM for an out-of-service fixture (user/admin). Resuming restarts the PM clock."""
+    user = require_editor(request)
     employee_id = employee_id_from_token(user)
     fixture = _get_fixture_or_404(db, fixture_id)
     now = datetime.now(timezone.utc)
@@ -153,8 +153,8 @@ def set_pm_pause(fixture_id: int, payload: PauseUpdate, request: Request, db: Se
 
 @router.put("/fixtures/pm-pause")
 def bulk_set_pm_pause(payload: BulkPauseUpdate, request: Request, db: Session = Depends(get_db)):
-    """Pause or resume PM for many fixtures at once (admin). Resume restarts each PM clock."""
-    user = require_admin(request)
+    """Pause or resume PM for many fixtures at once (user/admin). Resume restarts each PM clock."""
+    user = require_editor(request)
     employee_id = employee_id_from_token(user)
     fixture_ids = sorted(set(payload.fixture_ids or []))
     if not fixture_ids:
