@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
@@ -57,6 +58,7 @@ function ItemCard({ item, selected, onSelect, badge }) {
 
 export default function TransferItemPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const { addNotification } = useNotifications();
 
@@ -211,12 +213,12 @@ export default function TransferItemPage() {
   };
 
   if (loading) {
-    return <PageLoadingState title="Transfer" onBack={() => navigate("/dashboard")} message="Loading transfer page..." />;
+    return <PageLoadingState title="Transfer" onBack={() => smartBack(navigate, location)} message="Loading transfer page..." />;
   }
 
   return (
     <div className="min-h-screen bg-transparent transition-colors">
-      <PageHeaderWithBack title="Transfer" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Transfer" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-6xl space-y-5 px-4 pb-10 sm:px-6 lg:px-10">
         <p className="text-center text-sm text-gray-600 dark:text-gray-300">

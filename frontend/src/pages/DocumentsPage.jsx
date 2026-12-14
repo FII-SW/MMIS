@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import API from "../api";
@@ -47,6 +48,7 @@ const formatFileSize = (bytes = 0) => {
 
 export default function DocumentsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -376,7 +378,7 @@ export default function DocumentsPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Project Documents" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Project Documents" onBack={() => smartBack(navigate, location)} />
 
       <p className="text-center text-sm text-gray-600 dark:text-gray-400 mb-8 -mt-4">
         Search and manage project-wise documents in one place

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
@@ -16,7 +16,7 @@ import {
   testAreaUrl,
 } from "../components/maintenance/links";
 import {
-  PM_STATES,
+  PM_FILTER_STATES,
   PM_STATE_META,
   PM_STATE_RANK as STATE_RANK,
   activePMCount,
@@ -24,6 +24,7 @@ import {
 import { PM_TYPE_LABELS } from "../components/maintenance/pmTypes";
 import { soleTestAreaForProject } from "../utils/testAreas";
 import {
+  compareFixtureSequence,
   findFixtureSequenceGaps,
   padSequenceNumber,
   sequenceSearchToken,
@@ -31,6 +32,7 @@ import {
 import { LIFECYCLE_OPTIONS } from "../utils/fixtureLifecycle";
 import { PRODUCTION_LINE_FILTERS, productionLineMatchesFilter } from "../utils/productionLines";
 import { apiErrorMessage } from "../utils/apiError";
+import { navigateFrom } from "../utils/navigation";
 
 const PAUSE_REASON_SUGGESTIONS = [
   "Spare / not in use",
@@ -52,7 +54,7 @@ function urgencyCompare(a, b) {
   const dueA = a.pm.days_until_due ?? Infinity;
   const dueB = b.pm.days_until_due ?? Infinity;
   if (dueA !== dueB) return dueA - dueB;
-  return naturalCompare(a.fixture_name, b.fixture_name);
+  return compareFixtureSequence(a, b);
 }
 
 function textCompare(field) {
@@ -61,22 +63,22 @@ function textCompare(field) {
     const valueB = b[field];
     if (!valueA && valueB) return 1;
     if (valueA && !valueB) return -1;
-    return naturalCompare(valueA, valueB) || naturalCompare(a.fixture_name, b.fixture_name);
+    return naturalCompare(valueA, valueB) || compareFixtureSequence(a, b);
   };
 }
 
 const COMPARATORS = {
   urgency: urgencyCompare,
-  name: (a, b) => naturalCompare(a.fixture_name, b.fixture_name),
+  name: compareFixtureSequence,
   category: textCompare("category"),
   lifecycle: (a, b) =>
     naturalCompare(a.lifecycle_status || "production", b.lifecycle_status || "production") ||
-    naturalCompare(a.fixture_name, b.fixture_name),
+    compareFixtureSequence(a, b),
   line: textCompare("production_line"),
 };
 
 const SORT_OPTIONS = [
-  { value: "name", label: "Fixture number" },
+  { value: "name", label: "Sequence order" },
   { value: "urgency", label: "Most urgent first" },
   { value: "lifecycle", label: "Status (Production / Hold)" },
   { value: "category", label: "Category" },
@@ -114,20 +116,22 @@ function SearchIcon() {
 
 export default function MaintenanceWorkPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const project = params.get("project");
   const testArea = params.get("test_area");
   const allMode = !project && params.get("all") === "1";
-  const stateFilter = params.get("status") || "all";
+  const rawStatus = params.get("status") || "all";
+  // PM paused is no longer a filter tile — use On Hold lifecycle instead.
+  const stateFilter = rawStatus === "paused" ? "all" : rawStatus;
 
   const [fixtures, setFixtures] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  // Default: fixture number order (_01, _02…) — friendlier than overdue-first.
-  // Bumped storage key so existing "urgency" sticky prefs reset to number order.
-  const [sortKey, setSortKey] = useStickyState("mmis:pm-work:sort-v2", "name");
-  const [sortDir, setSortDir] = useStickyState("mmis:pm-work:sort-dir-v2", "asc");
+  // Default: sequence order (_01, _02…) — reset sticky key so Line/urgency prefs don't stick.
+  const [sortKey, setSortKey] = useStickyState("mmis:pm-work:sort-v3", "name");
+  const [sortDir, setSortDir] = useStickyState("mmis:pm-work:sort-dir-v3", "asc");
   const [lineFilter, setLineFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [lifecycleFilter, setLifecycleFilter] = useState("all");
@@ -159,6 +163,13 @@ export default function MaintenanceWorkPage() {
     }
   };
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (params.get("status") !== "paused") return;
+    const next = new URLSearchParams(params);
+    next.delete("status");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     if (!project && !allMode) {
@@ -293,16 +304,6 @@ export default function MaintenanceWorkPage() {
     });
   };
 
-  const selectAllVisiblePaused = () => {
-    setSelectedIds(
-      new Set(
-        visibleFixtures
-          .filter((fx) => fx.pm_paused || fx.pm?.state === "paused")
-          .map((fx) => fx.fixture_id)
-      )
-    );
-  };
-
   const bulkSetPause = async (paused, reason = null) => {
     const ids = fixtures
       .filter((fx) => {
@@ -355,7 +356,7 @@ export default function MaintenanceWorkPage() {
     const target = allMode
       ? fx
       : { fixture_id: fx.fixture_id, project_name: project, test_area: testArea };
-    navigate(fixtureDetailUrl(target, pmType ? { tab: pmType } : {}));
+    navigateFrom(navigate, location, fixtureDetailUrl(target, pmType ? { tab: pmType } : {}));
   };
 
   const filtersActive =
@@ -432,7 +433,7 @@ export default function MaintenanceWorkPage() {
         {hasPM && (
           <div className="flex flex-wrap justify-center gap-2">
             <StatusPill label="All" value={fixtures.length} active={stateFilter === "all"} onClick={() => setStateFilter("all")} />
-            {PM_STATES.filter((state) => summary[state] > 0).map((state) => (
+            {PM_FILTER_STATES.filter((state) => summary[state] > 0).map((state) => (
               <StatusPill
                 key={state}
                 label={PM_STATE_META[state].label}
@@ -591,7 +592,7 @@ export default function MaintenanceWorkPage() {
                 }}
                 className="shrink-0 text-xs font-semibold text-amber-900 underline hover:no-underline dark:text-amber-200"
               >
-                Sort by fixture name
+                Sort by sequence
               </button>
             </div>
             <div className="mt-2 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
@@ -672,21 +673,10 @@ export default function MaintenanceWorkPage() {
                       Bulk pause / resume PM
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      {stateFilter === "paused"
-                        ? "Select paused fixtures below, then resume several at once."
-                        : "Check fixtures in the list, then pause or resume PM together."}
+                      Check fixtures in the list, then pause or resume PM together. Prefer On Hold for fixtures that should leave the PM queue.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {stateFilter === "paused" && (
-                      <button
-                        type="button"
-                        onClick={selectAllVisiblePaused}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-200"
-                      >
-                        Select all paused ({visibleFixtures.filter((fx) => fx.pm_paused || fx.pm?.state === "paused").length})
-                      </button>
-                    )}
                     {selectedIds.size > 0 && (
                       <button
                         type="button"

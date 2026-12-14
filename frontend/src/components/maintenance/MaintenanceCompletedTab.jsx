@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../../api";
 import PMStatusBadge from "./PMStatusBadge";
 import { formatDateTime } from "./formatDate";
@@ -8,6 +8,7 @@ import { downloadPMRecordPdf, exportPMHistoryCsv } from "./downloadPM";
 import { PM_TYPE_LABELS, pmTypeLabel } from "./pmTypes";
 import useStickyState from "./useStickyState";
 import { getTokenSession } from "../../utils/auth";
+import { navigateFrom } from "../../utils/navigation";
 
 const PAGE_SIZE = 25;
 const EXPORT_LIMIT = 500;
@@ -50,6 +51,7 @@ function useDebounced(value, delay) {
 
 export default function MaintenanceCompletedTab() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [period, setPeriod] = useStickyState("mmis:pm-completed:period", "7d");
   const [pmType, setPmType] = useStickyState("mmis:pm-completed:type", "all");
   const [result, setResult] = useStickyState("mmis:pm-completed:result", "all");
@@ -269,7 +271,7 @@ export default function MaintenanceCompletedTab() {
                         <div className="flex justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => navigate(fixtureDetailUrl(record, { tab: "history" }))}
+                            onClick={() => navigateFrom(navigate, location, fixtureDetailUrl(record, { tab: "history" }))}
                             className="whitespace-nowrap rounded-md border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
                           >
                             View

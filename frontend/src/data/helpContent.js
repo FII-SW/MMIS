@@ -205,7 +205,7 @@ export const HELP_ARTICLES = [
           "Mark every task Passed, Failed, or N/A. Use Mark all passed when everything is OK, then change any that failed.",
           "If a task failed, write what you found or fixed in Notes (required).",
           "Add spare parts if you used any (see “Use spare parts during a PM”).",
-          "Complete Board validation: serial number, GPN number, Pass status, and upload a screenshot of the pass record. Board must Pass before release to production.",
+          "Complete Board validation: serial number, GPN number, Pass or Fail, and upload a screenshot of the board test record. Fail still saves the PM; do not release to production until it Passes.",
           "Click the green Submit button. The fixture status turns green (Up to date) and the PM appears under PM History.",
           "Tip: your progress is saved while you work. If you leave the page, it is restored next time.",
         ],

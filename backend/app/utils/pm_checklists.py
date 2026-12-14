@@ -36,7 +36,7 @@ MAX_ACTIVATION_COUNTER = 10**12
 MAX_DOWNTIME_MINUTES = 7 * 24 * 60
 
 INDYSOFT_NOTE = (
-    "Every replacement, performed activity, and PM must be registered in IndySoft "
+    "Every replacement, performed activity, and PM must be registered in the asset system "
     "and reported at the end of PMs."
 )
 
@@ -221,7 +221,7 @@ _CHECKLISTS = {
         "weekly": {
             "title": "FBT Fixture Weekly PM",
             "description": "FUNCTIONAL BOARD TEST FIXTURE",
-            "summary": "Clean superficially, clean plate, validate commodities, and fill out in IndySoft.",
+            "summary": "Clean superficially, clean plate, validate commodities, and fill out in the asset system.",
             "reference": None,
             "note": INDYSOFT_NOTE,
             "details": True,
@@ -235,7 +235,7 @@ _CHECKLISTS = {
             "description": "FUNCTIONAL BOARD TEST FIXTURE",
             "summary": (
                 "Clean each fixture completely with air and vacuum: mechanical parts, actuators, screws, "
-                "DIMM block, PCIe block, fans. Fill out in IndySoft."
+                "DIMM block, PCIe block, fans. Fill out in the asset system."
             ),
             "reference": None,
             "note": INDYSOFT_NOTE,

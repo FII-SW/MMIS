@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { FLOW_GROUPS, USER_FLOWS } from "../data/userFlows";
 import { isAdminUser, isViewerUser } from "../utils/auth";
@@ -51,6 +52,7 @@ function FlowSteps({ steps, accent }) {
 
 export default function HowItWorksPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const detailRef = useRef(null);
@@ -79,7 +81,7 @@ export default function HowItWorksPage() {
 
   return (
     <div className="min-h-screen bg-transparent">
-      <PageHeaderWithBack title="How it works" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="How it works" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-6xl px-2 pb-10 sm:px-4">
         <div className="mb-5 text-center">

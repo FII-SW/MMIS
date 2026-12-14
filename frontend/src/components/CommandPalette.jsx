@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
+import { openLinkedApp } from "../config/linkedApps";
+import useLinkedApps from "../hooks/useLinkedApps";
 import { decodeToken, hasAdminAccess, isSuperAdminRole, isViewerRole } from "../utils/auth";
 import { celebrate } from "../utils/celebrate";
 
@@ -78,6 +80,14 @@ function buildCommands(role) {
       keywords: "inventory add",
     },
     {
+      id: "stock",
+      group: "Go",
+      label: "Current Stock",
+      hint: "Browse inventory by project — all projects",
+      path: "/dashboard/stock",
+      keywords: "inventory qty parts stock view",
+    },
+    {
       id: "alerts",
       group: "Go",
       label: "Low stock",
@@ -116,6 +126,22 @@ function buildCommands(role) {
       hint: "FBT server inventory",
       path: "/dashboard/servers",
       keywords: "ip mac line os",
+    },
+    {
+      id: "calibration",
+      group: "Go",
+      label: "Calibration",
+      hint: "Keysight calibration records · 6-month cycle",
+      path: "/dashboard/calibration",
+      keywords: "cal certificate keysight vendor",
+    },
+    admin && {
+      id: "item-families",
+      group: "Go",
+      label: "Item families",
+      hint: "Rename or merge families that group part numbers",
+      path: "/dashboard/stock/families",
+      keywords: "family group part numbers merge duplicate black fan",
     },
     admin && {
       id: "manage-fixtures",
@@ -166,6 +192,14 @@ function buildCommands(role) {
       keywords: "users workload",
     },
     {
+      id: "l6",
+      group: "Apps",
+      label: "L6 Test Dashboard",
+      hint: "Line 6 FPY · opens in new tab",
+      action: "l6",
+      keywords: "fpy yield manufacturing quality line 6 fbt ict bsi",
+    },
+    {
       id: "how",
       group: "Help",
       label: "How it works",
@@ -209,6 +243,7 @@ export function openCommandPalette() {
 export default function CommandPalette() {
   const navigate = useNavigate();
   const { toggleTheme } = useTheme();
+  const linkedApps = useLinkedApps();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -264,9 +299,13 @@ export default function CommandPalette() {
         celebrate({ intensity: 1.2 });
         return;
       }
+      if (cmd.action === "l6") {
+        openLinkedApp(linkedApps.find((a) => a.id === "l6-test-dashboard") || linkedApps[0]);
+        return;
+      }
       if (cmd.path) navigate(cmd.path);
     },
-    [close, navigate, toggleTheme]
+    [close, navigate, toggleTheme, linkedApps]
   );
 
   useEffect(() => {

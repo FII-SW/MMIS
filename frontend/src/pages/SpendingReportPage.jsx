@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -16,6 +17,7 @@ export default function SpendingReportPage() {
   const [selectedItemId, setSelectedItemId] = useState(null);
   const [viewMode, setViewMode] = useState("inventory"); // "inventory" or "transactions"
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Filter states
   const [projectName, setProjectName] = useState("");
@@ -381,7 +383,7 @@ export default function SpendingReportPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Spending Report" onBack={() => navigate("/dashboard/reports")} />
+      <PageHeaderWithBack title="Spending Report" onBack={() => smartBack(navigate, location, "/dashboard/reports")} />
 
       {/* FILTERS AND VIEW MODE */}
       <div className="max-w-7xl mx-auto px-8 mb-6">

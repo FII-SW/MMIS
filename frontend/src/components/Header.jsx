@@ -7,6 +7,7 @@ import { useIsInsideLayout } from "../contexts/LayoutContext";
 import { useNotifications } from "../contexts/NotificationContext";
 import PMReminderChip from "./maintenance/PMReminderChip";
 import { openCommandPalette } from "./CommandPalette";
+import AppLauncher from "./AppLauncher";
 
 const NOTIFICATION_ICONS = {
   pm_assignment: "📋",
@@ -157,6 +158,7 @@ export default function Header({ showMMIS = true, brandLogo = false }) {
       )}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <PMReminderChip />
+        <AppLauncher />
         <button
           type="button"
           onClick={openCommandPalette}

@@ -1,7 +1,8 @@
 // src/pages/ActivityPage.jsx
 import { useEffect, useState, useRef } from "react";
 import API from "../api";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { getProjects } from "../utils/projects";
@@ -28,6 +29,7 @@ export default function ActivityPage() {
   const testAreaRef = useRef(null);
   
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     setLoading(true);
@@ -177,7 +179,7 @@ export default function ActivityPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Recent Activity History" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Recent Activity History" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto w-full max-w-[min(100%,1600px)] px-4 sm:px-6 lg:px-8">
         {loadError && (

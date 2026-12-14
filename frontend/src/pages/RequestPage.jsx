@@ -118,15 +118,26 @@ export default function RequestPage() {
       .catch(() => setFixtures([]));
   }, [project, test_area, requiresFixture, projectWideFixtures, isIcProgramming]);
 
+  const [familyFilter, setFamilyFilter] = useState("");
+  const itemFamilies = useMemo(
+    () => [...new Set(items.map((item) => item.item_family).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [items]
+  );
+  useEffect(() => {
+    setFamilyFilter("");
+  }, [project, test_area]);
+
   const displayItems = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
-    if (!q) return items;
     return items.filter((item) => {
+      if (familyFilter && item.item_family !== familyFilter) return false;
+      if (!q) return true;
       const name = item?.item_name?.toLowerCase() || "";
       const part = (item?.item_part_number || "").toLowerCase();
-      return name.includes(q) || part.includes(q);
+      const family = (item?.item_family || "").toLowerCase();
+      return name.includes(q) || part.includes(q) || family.includes(q);
     });
-  }, [items, searchInput]);
+  }, [items, searchInput, familyFilter]);
 
   const trayQtyById = useMemo(() => {
     const map = new Map();
@@ -341,6 +352,11 @@ export default function RequestPage() {
               Stock <strong className={oos ? "text-red-600" : "text-gray-800 dark:text-gray-200"}>{available}</strong>
               {item.item_unit ? ` ${item.item_unit}` : ""}
               {" · "}Part {item.item_part_number || "—"}
+              {item.item_family && (
+                <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                  {item.item_family}
+                </span>
+              )}
             </div>
           </div>
         </button>
@@ -432,12 +448,45 @@ export default function RequestPage() {
         <input
           type="search"
           className="w-full rounded-lg border-2 border-gray-300 bg-white p-3 shadow-sm transition-all dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-          placeholder="Search"
+          placeholder="Search name, part number or family"
           aria-label="Search box"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="off"
         />
+
+        {itemFamilies.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by family">
+            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Family</span>
+            <button
+              type="button"
+              onClick={() => setFamilyFilter("")}
+              aria-pressed={!familyFilter}
+              className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                !familyFilter
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+              }`}
+            >
+              All
+            </button>
+            {itemFamilies.map((family) => (
+              <button
+                key={family}
+                type="button"
+                onClick={() => setFamilyFilter(familyFilter === family ? "" : family)}
+                aria-pressed={familyFilter === family}
+                className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                  familyFilter === family
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                }`}
+              >
+                {family}
+              </button>
+            ))}
+          </div>
+        )}
 
         {items.length > 0 && (
           <div className="mt-6">
@@ -445,22 +494,25 @@ export default function RequestPage() {
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 Showing{" "}
                 <strong className="text-gray-800 dark:text-gray-200">{displayItems.length}</strong>
-                {searchInput.trim() ? <> of {items.length} items</> : ` item${items.length !== 1 ? "s" : ""}`}
+                {searchInput.trim() || familyFilter ? <> of {items.length} items</> : ` item${items.length !== 1 ? "s" : ""}`}
               </span>
-              {searchInput.trim() && displayItems.length === 0 && (
+              {(searchInput.trim() || familyFilter) && displayItems.length === 0 && (
                 <button
                   type="button"
-                  onClick={() => setSearchInput("")}
+                  onClick={() => {
+                    setSearchInput("");
+                    setFamilyFilter("");
+                  }}
                   className="text-sm text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  Clear search
+                  Clear filters
                 </button>
               )}
             </div>
             <div className="max-h-[min(70vh,560px)] overflow-y-auto rounded-lg border-2 border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-800">
               {displayItems.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                  No items match your search. Clear search to see all items.
+                  No items match. Clear the search or family filter to see all items.
                 </div>
               ) : (
                 displayItems.map((item) => renderItemRow(item))

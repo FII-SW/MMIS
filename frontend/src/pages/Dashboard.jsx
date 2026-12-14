@@ -31,6 +31,7 @@ export default function Dashboard() {
     dueSoonFixtures: 0,
     topProjects: [],
   });
+  const [calibration, setCalibration] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,15 +55,17 @@ export default function Dashboard() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [inventoryRes, lowStockRes, transactionsRes, remindersRes] = await Promise.all([
+        const [inventoryRes, lowStockRes, transactionsRes, remindersRes, calibrationRes] = await Promise.all([
           API.get("/inventory/"),
           API.get("/alerts/low-stock"),
           API.get("/transactions/all"),
           API.get("/maintenance/reminders").catch(() => ({ data: null })),
+          API.get("/calibration/summary").catch(() => ({ data: null })),
         ]);
 
         const allItems = inventoryRes.data || [];
         setInventory(Array.isArray(allItems) ? allItems : []);
+        setCalibration(calibrationRes?.data || null);
 
         const lowStock = lowStockRes.data || [];
         const allTransactions = transactionsRes.data || [];
@@ -374,6 +377,49 @@ export default function Dashboard() {
               )}
             </div>
           </div>
+
+          {calibration && calibration.total > 0 && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-slate-800 dark:text-gray-100">Calibration</h3>
+                  <p className="text-[11px] text-slate-500">{calibration.total} systems tracked · every 6 months</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/dashboard/calibration")}
+                  className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  Open →
+                </button>
+              </div>
+              {calibration.overdue + calibration.failed + calibration.due_soon === 0 ? (
+                <div className="flex items-center gap-2 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-3 py-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                  <span aria-hidden>✓</span>
+                  <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">All systems are in calibration</p>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { key: "overdue", label: "overdue", cls: "bg-rose-600 hover:bg-rose-700" },
+                    { key: "failed", label: "failed", cls: "bg-red-800 hover:bg-red-900" },
+                    { key: "due_soon", label: "due within 30 days", cls: "bg-amber-500 hover:bg-amber-600" },
+                  ]
+                    .filter((pill) => calibration[pill.key] > 0)
+                    .map((pill) => (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        onClick={() => navigate(`/dashboard/calibration?status=${pill.key}`)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow ${pill.cls}`}
+                      >
+                        {calibration[pill.key]} {pill.label}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <DashboardQuickActions lowStockCount={stats.lowStockCount} />
         </div>

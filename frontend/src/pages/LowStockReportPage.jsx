@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { hasAdminAccess } from "../utils/auth";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -24,6 +25,7 @@ export default function LowStockReportPage() {
   const [selectedProject, setSelectedProject] = useState("");
   const [selectedTestArea, setSelectedTestArea] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -233,7 +235,7 @@ export default function LowStockReportPage() {
 
       <Header />
 
-      <PageHeaderWithBack title="Low Stock Report" onBack={() => navigate("/dashboard/reports")} />
+      <PageHeaderWithBack title="Low Stock Report" onBack={() => smartBack(navigate, location, "/dashboard/reports")} />
 
       {/* FILTERS */}
       <div className="max-w-7xl mx-auto px-10 mb-6">

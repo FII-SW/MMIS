@@ -371,9 +371,16 @@ def update_settings(payload: SettingsUpdate, request: Request, db: Session = Dep
     return {"settings": _settings_out(db), "changed": list(changes)}
 
 
+def _run_calibration_reminders(db):
+    from ..utils.calibration_jobs import send_calibration_reminders
+
+    return send_calibration_reminders(db)
+
+
 JOBS = {
     "weekly_reminder": ("pm_weekly_reminders", send_weekly_pm_reminders, "Monday PM reminder"),
     "overdue_alerts": ("pm_overdue_alerts", send_overdue_alerts, "overdue PM alerts"),
+    "calibration_reminder": ("calibration_reminders", _run_calibration_reminders, "weekly calibration reminder"),
 }
 
 

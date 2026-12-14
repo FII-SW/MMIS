@@ -1,4 +1,5 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import FixturesListTab from "../components/fixtures/FixturesListTab";
@@ -13,6 +14,7 @@ const TABS = [
 
 export default function FixturesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabId = searchParams.get("tab") || "list";
   const editId = searchParams.get("id");
@@ -48,7 +50,7 @@ export default function FixturesPage() {
   return (
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
-      <PageHeaderWithBack title="Fixtures" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Fixtures" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-7xl space-y-4 px-4 pb-10 sm:px-8">
         <p className="text-sm text-gray-600 dark:text-gray-400">

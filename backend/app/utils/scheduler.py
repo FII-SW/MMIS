@@ -102,6 +102,13 @@ def run_weekly_pm_reminders():
     _run_once("pm_weekly_reminder", f"{year}-W{week:02d}", send_weekly_pm_reminders)
 
 
+def run_calibration_reminders():
+    from .calibration_jobs import send_calibration_reminders
+
+    year, week, _ = date.today().isocalendar()
+    _run_once("calibration_weekly_reminder", f"{year}-W{week:02d}", send_calibration_reminders)
+
+
 def run_overdue_alerts():
     _run_once("pm_overdue_alert", date.today().isoformat(), send_overdue_alerts)
 
@@ -133,6 +140,14 @@ def start_scheduler():
             trigger=CronTrigger(hour=7, minute=30),
             id="daily_pm_overdue_alert",
             name="Daily overdue PM alert to admins",
+            replace_existing=True,
+            misfire_grace_time=3 * 3600,
+        )
+        scheduler.add_job(
+            run_calibration_reminders,
+            trigger=CronTrigger(day_of_week="mon", hour=7, minute=15),
+            id="weekly_calibration_reminder",
+            name="Monday calibration reminder to admins",
             replace_existing=True,
             misfire_grace_time=3 * 3600,
         )

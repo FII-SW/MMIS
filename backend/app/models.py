@@ -73,6 +73,8 @@ class Inventory(Base):
     item_unit_price = Column(String(50), nullable=True)
     item_manufacturer = Column(String(100))
     item_type = Column(String(20))
+    # Groups related PNs (e.g. "Black fan") across slight name differences
+    item_family = Column(String(100), nullable=True, index=True)
     test_area = Column(String(20))
     project_name = Column(String(100))
     item_life_cycle = Column(Integer, default=0)

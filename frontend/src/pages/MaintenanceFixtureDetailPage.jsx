@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { backToParent } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
@@ -70,6 +71,7 @@ function PMStatusCard({ title, entry, onStart }) {
 export default function MaintenanceFixtureDetailPage() {
   const { fixture_id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const project = params.get("project");
   const testArea = params.get("test_area");
@@ -101,7 +103,7 @@ export default function MaintenanceFixtureDetailPage() {
   const setActiveTab = (tab) => {
     const next = new URLSearchParams(params);
     next.set("tab", tab);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: location.state }); // keep "came from" so Back still works
   };
 
   const loadHistory = useCallback(() => {
@@ -144,7 +146,8 @@ export default function MaintenanceFixtureDetailPage() {
   }, [fixture_id, loadHistory]);
 
   const handleBack = () => {
-    navigate(project ? fixtureListUrl(project, testArea) : MAINTENANCE_PROJECTS_URL);
+    // Back goes to where the person came from (PM To-do, My PMs, a report…); the work list is the fallback.
+    backToParent(navigate, location, project ? fixtureListUrl(project, testArea) : MAINTENANCE_PROJECTS_URL);
   };
 
   const handleRequestPart = () => {

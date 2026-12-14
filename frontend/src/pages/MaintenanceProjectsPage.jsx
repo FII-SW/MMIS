@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PMStatusLine from "../components/maintenance/PMStatusLine";
@@ -12,6 +13,7 @@ const COUNT_FIELDS = ["fixtures", "overdue", "due_soon", "never", "ok", "paused"
 
 export default function MaintenanceProjectsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [projects, setProjects] = useState(getProjects());
   const [locations, setLocations] = useState(null);
   const [search, setSearch] = useState("");
@@ -61,7 +63,7 @@ export default function MaintenanceProjectsPage() {
 
   return (
     <div className="min-h-screen bg-transparent transition-colors">
-      <PageHeaderWithBack title={FIXTURE_MAINTENANCE_TITLE} onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title={FIXTURE_MAINTENANCE_TITLE} onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:px-6">
         <p className="mb-0.5 text-center text-base font-semibold text-gray-700 dark:text-gray-300">

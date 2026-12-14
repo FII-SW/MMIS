@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { hasAdminAccess } from "../utils/auth";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import API from "../api";
 import Header from "../components/Header";
+import SyncPreviewModal from "../components/SyncPreviewModal";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import SearchableSelect from "../components/SearchableSelect";
 import { getProjects } from "../utils/projects";
 import { DEFAULT_TEST_AREAS } from "../utils/testAreas";
+import { navigateFrom, smartBack } from "../utils/navigation";
 
 export default function CurrentInventoryReportPage() {
   const ROWS_PER_PAGE = 20;
@@ -19,8 +21,18 @@ export default function CurrentInventoryReportPage() {
   const [viewMode, setViewMode] = useState("items"); // "items" or "fixtures"
   const [selectedProject, setSelectedProject] = useState("");
   const [selectedTestArea, setSelectedTestArea] = useState("");
+  const [searchParams] = useSearchParams();
+  const [selectedFamily, setSelectedFamily] = useState(searchParams.get("family") || "");
+  const [families, setFamilies] = useState([]);
   const [accessLevel, setAccessLevel] = useState(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+  const [pendingSync, setPendingSync] = useState(null); // { file, preview }
+  const [syncError, setSyncError] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromStockMenu = location.pathname.startsWith("/dashboard/stock");
+  const isAdmin = accessLevel === "admin";
 
   // Load access level from token
   useEffect(() => {
@@ -63,6 +75,7 @@ export default function CurrentInventoryReportPage() {
     const params = [];
     if (selectedProject) params.push(`project=${encodeURIComponent(selectedProject)}`);
     if (selectedTestArea) params.push(`test_area=${encodeURIComponent(selectedTestArea)}`);
+    if (selectedFamily) params.push(`family=${encodeURIComponent(selectedFamily)}`);
     if (params.length > 0) url += `?${params.join("&")}`;
 
     API.get(url)
@@ -74,7 +87,15 @@ export default function CurrentInventoryReportPage() {
         setInventory([]);
       })
       .finally(() => setLoading(false));
-  }, [selectedProject, selectedTestArea]);
+  }, [selectedProject, selectedTestArea, selectedFamily]);
+
+  // Distinct families for filter (scoped to selected project when set)
+  useEffect(() => {
+    const params = selectedProject ? { project: selectedProject } : {};
+    API.get("/inventory/families", { params })
+      .then((res) => setFamilies(res.data?.families || []))
+      .catch(() => setFamilies([]));
+  }, [selectedProject]);
 
   // Load fixtures
   useEffect(() => {
@@ -101,8 +122,66 @@ export default function CurrentInventoryReportPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [viewMode, selectedProject, selectedTestArea, inventory.length, fixtures.length]);
+  }, [viewMode, selectedProject, selectedTestArea, selectedFamily, inventory.length, fixtures.length]);
 
+  const reloadInventory = () => {
+    setLoading(true);
+    let url = "/inventory/";
+    const params = [];
+    if (selectedProject) params.push(`project=${encodeURIComponent(selectedProject)}`);
+    if (selectedTestArea) params.push(`test_area=${encodeURIComponent(selectedTestArea)}`);
+    if (selectedFamily) params.push(`family=${encodeURIComponent(selectedFamily)}`);
+    if (params.length > 0) url += `?${params.join("&")}`;
+    return API.get(url)
+      .then((res) => setInventory(res.data || []))
+      .catch(() => setInventory([]))
+      .finally(() => setLoading(false));
+  };
+
+  const postSync = (file, dryRun) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("dry_run", dryRun ? "true" : "false");
+    return API.post("/inventory/bulk-sync", body, { headers: { "Content-Type": "multipart/form-data" } });
+  };
+
+  // Step 1: dry-run. Nothing is saved; the admin reviews the changes first.
+  const handleBulkSyncUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setSyncBusy(true);
+    setSyncMessage("");
+    setSyncError("");
+    try {
+      const res = await postSync(file, true);
+      setPendingSync({ file, preview: res.data || {} });
+    } catch (err) {
+      setSyncMessage(err.response?.data?.detail || "Could not read that file. Use a CSV exported from this page.");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  // Step 2: apply the same file for real.
+  const confirmSync = async () => {
+    if (!pendingSync) return;
+    setSyncBusy(true);
+    setSyncError("");
+    try {
+      const res = await postSync(pendingSync.file, false);
+      setSyncMessage(res.data?.message || "Sync complete.");
+      setPendingSync(null);
+      await reloadInventory();
+      API.get("/inventory/families", { params: selectedProject ? { project: selectedProject } : {} })
+        .then((r) => setFamilies(r.data?.families || []))
+        .catch(() => {});
+    } catch (err) {
+      setSyncError(err.response?.data?.detail || "Could not apply the sync. Nothing was changed.");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
   const downloadCSV = () => {
     if (viewMode === "items" && inventory.length === 0) {
       alert("No data to download");
@@ -120,6 +199,7 @@ export default function CurrentInventoryReportPage() {
         "Item ID",
         "Item Name",
         "Part Number",
+        "Family",
         "Description",
         "Current Quantity",
         "Minimum Count",
@@ -136,6 +216,7 @@ export default function CurrentInventoryReportPage() {
         item.item_id || "",
         item.item_name || "",
         item.item_part_number || "",
+        item.item_family || "",
         item.item_description || "",
         item.item_current_quantity || 0,
         item.item_min_count || 0,
@@ -174,7 +255,7 @@ export default function CurrentInventoryReportPage() {
     // Combine headers and rows
     const csvContent = [
       headers.join(","),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(","))
+      ...rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
     ].join("\n");
 
     // Create blob and download
@@ -209,10 +290,13 @@ export default function CurrentInventoryReportPage() {
 
       <Header />
 
-      <PageHeaderWithBack title="Current Inventory Report" onBack={() => navigate("/dashboard/reports")} />
+      <PageHeaderWithBack
+        title={fromStockMenu ? "Current Stock" : "Current Inventory Report"}
+        onBack={() => smartBack(navigate, location, fromStockMenu ? "/dashboard" : "/dashboard/reports")}
+      />
 
       {/* VIEW MODE TOGGLE */}
-      <div className="max-w-7xl mx-auto px-10 mb-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-10 mb-6">
         <div className="flex gap-2">
           <button
             onClick={() => {
@@ -244,8 +328,8 @@ export default function CurrentInventoryReportPage() {
       </div>
 
       {/* FILTERS */}
-      <div className="max-w-7xl mx-auto px-10 mb-6">
-        <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-6 flex gap-6 items-end transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-10 mb-6">
+        <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6 flex flex-col lg:flex-row gap-4 lg:gap-6 lg:items-end transition-colors">
           <div className="flex-1">
             <label htmlFor="current-inv-filter-project" className="block mb-2 text-base font-semibold text-gray-700 dark:text-gray-300">
               Project Name
@@ -278,12 +362,29 @@ export default function CurrentInventoryReportPage() {
             />
           </div>
 
+          <div className="flex-1">
+            <label htmlFor="current-inv-filter-family" className="block mb-2 text-base font-semibold text-gray-700 dark:text-gray-300">
+              Item family
+            </label>
+            <SearchableSelect
+              id="current-inv-filter-family"
+              options={families}
+              value={selectedFamily}
+              onChange={setSelectedFamily}
+              placeholder="All families (e.g. Black fan)"
+              inputMode="live"
+              showInlineClear={false}
+              size="md"
+            />
+          </div>
+
           {/* Clear Filters Button */}
-          {(selectedProject || selectedTestArea) && (
+          {(selectedProject || selectedTestArea || selectedFamily) && (
             <button
               onClick={() => {
                 setSelectedProject("");
                 setSelectedTestArea("");
+                setSelectedFamily("");
               }}
               className="px-4 py-2 bg-gray-200 dark:bg-gray-700 dark:text-gray-200 text-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600 shadow transition-colors"
             >
@@ -293,25 +394,72 @@ export default function CurrentInventoryReportPage() {
         </div>
       </div>
 
-      {/* SUMMARY AND DOWNLOAD BUTTON */}
-      <div className="max-w-7xl mx-auto px-10 mb-6 flex justify-between items-center">
+      {/* SUMMARY AND DOWNLOAD / SYNC */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-10 mb-6 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <div className="text-xl font-semibold text-gray-700 dark:text-gray-300">
           {loading ? "Loading..." : viewMode === "items" 
             ? `Total Items: ${inventory.length}` 
             : `Total Fixtures: ${fixtures.length}`}
         </div>
-        <button
-          onClick={downloadCSV}
-          disabled={loading || (viewMode === "items" ? inventory.length === 0 : fixtures.length === 0)}
-          className="px-8 py-3 bg-green-600 dark:bg-green-700 text-white rounded hover:bg-green-700 dark:hover:bg-green-600 shadow disabled:bg-gray-400 dark:disabled:bg-gray-600 disabled:cursor-not-allowed text-base font-semibold transition-colors"
-        >
-          Download CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={downloadCSV}
+            disabled={loading || (viewMode === "items" ? inventory.length === 0 : fixtures.length === 0)}
+            className="px-6 py-2.5 bg-green-600 dark:bg-green-700 text-white rounded hover:bg-green-700 dark:hover:bg-green-600 shadow disabled:bg-gray-400 dark:disabled:bg-gray-600 disabled:cursor-not-allowed text-sm font-semibold transition-colors"
+          >
+            Download CSV
+          </button>
+          {isAdmin && viewMode === "items" && (
+            <button
+              type="button"
+              onClick={() => navigateFrom(navigate, location, "/dashboard/stock/families")}
+              className="px-6 py-2.5 rounded shadow text-sm font-semibold transition-colors bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600"
+            >
+              Manage families
+            </button>
+          )}
+          {isAdmin && viewMode === "items" && (
+            <label className={`px-6 py-2.5 rounded shadow text-sm font-semibold transition-colors cursor-pointer ${
+              syncBusy
+                ? "bg-gray-400 text-white cursor-wait"
+                : "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600"
+            }`}>
+              {syncBusy && !pendingSync ? "Reading file…" : "Upload CSV to sync"}
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                disabled={syncBusy}
+                onChange={handleBulkSyncUpload}
+              />
+            </label>
+          )}
+        </div>
       </div>
+      {pendingSync && (
+        <SyncPreviewModal
+          fileName={pendingSync.file.name}
+          preview={pendingSync.preview}
+          busy={syncBusy}
+          error={syncError}
+          onConfirm={confirmSync}
+          onCancel={() => setPendingSync(null)}
+        />
+      )}
+      {syncMessage && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-10 mb-4">
+          <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
+            {syncMessage}
+          </p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Tip: download CSV first, edit quantities / family, then upload. You will see exactly what changes before anything is saved. Match by Item ID (safest) or Project + Part Number.
+          </p>
+        </div>
+      )}
 
       {/* DATA TABLE */}
-      <div className="max-w-7xl mx-auto px-10 mb-8">
-        <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-8 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-10 mb-8">
+        <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-3 sm:p-8 transition-colors">
           {loading ? (
             <p className="text-gray-500 dark:text-gray-400">Loading...</p>
           ) : viewMode === "items" ? (
@@ -325,6 +473,7 @@ export default function CurrentInventoryReportPage() {
                       <th className="p-3 text-left text-gray-700 dark:text-gray-300">ID</th>
                       <th className="p-3 text-left">Name</th>
                       <th className="p-3 text-left">Part Number</th>
+                      <th className="p-3 text-left">Family</th>
                       <th className="p-3 text-left">Description</th>
                       <th className="p-3 text-left">Current Quantity</th>
                       <th className="p-3 text-left">Min Count</th>
@@ -351,6 +500,23 @@ export default function CurrentInventoryReportPage() {
                         <td className="p-3 text-gray-800 dark:text-gray-200">{item.item_id}</td>
                         <td className={`p-3 font-medium text-gray-800 dark:text-gray-200 ${selectedItemId === item.item_id ? "text-blue-700 dark:text-blue-400 font-bold" : ""}`}>{item.item_name}</td>
                         <td className="p-3 text-gray-800 dark:text-gray-200">{item.item_part_number || "N/A"}</td>
+                        <td className="p-3 text-gray-800 dark:text-gray-200">
+                          {item.item_family ? (
+                            <button
+                              type="button"
+                              className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-blue-100 hover:text-blue-800 dark:bg-slate-700 dark:text-slate-200"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedFamily(item.item_family);
+                              }}
+                              title="Show all part numbers in this family"
+                            >
+                              {item.item_family}
+                            </button>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="p-3 max-w-xs text-gray-800 dark:text-gray-200">{item.item_description || "N/A"}</td>
                         <td className="p-3 font-semibold text-gray-800 dark:text-gray-200">{item.item_current_quantity}</td>
                         <td className="p-3 text-gray-800 dark:text-gray-200">{item.item_min_count}</td>
@@ -407,7 +573,7 @@ export default function CurrentInventoryReportPage() {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(`/dashboard/restock/fixture/${fixture.fixture_id}/edit`);
+                                navigateFrom(navigate, location, `/dashboard/restock/fixture/${fixture.fixture_id}/edit`);
                               }}
                               className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded hover:bg-blue-700 dark:hover:bg-blue-600 shadow text-sm font-medium transition-colors"
                             >

@@ -1,4 +1,5 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import { useState, useEffect, useCallback } from "react";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -43,6 +44,7 @@ function TabButton({ active, onClick, children, badge, badgeTone = "bg-red-600 t
 
 export default function MaintenancePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   // Viewers can't be assigned PMs, so they don't get the My PMs tab.
   const [viewOnly] = useState(isViewerUser);
@@ -97,7 +99,7 @@ export default function MaintenancePage() {
 
   return (
     <div className="min-h-screen bg-transparent transition-colors">
-      <PageHeaderWithBack title="PM Dashboard" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="PM Dashboard" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-7xl space-y-4 px-2 pb-8">
         <PMReminderBanner reminders={reminders} onView={openTodo} />

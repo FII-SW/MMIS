@@ -42,6 +42,29 @@ export function padSequenceNumber(n, width = 2) {
   return String(n).padStart(Math.max(width, String(n).length), "0");
 }
 
+/** Sort by trailing fixture # (_01, _02…), then full name. */
+export function compareFixtureSequence(a, b) {
+  const numA = extractFixtureSequenceNumber(
+    a?.fixture_name,
+    a?.project_name,
+    a?.test_area,
+    a?.category
+  );
+  const numB = extractFixtureSequenceNumber(
+    b?.fixture_name,
+    b?.project_name,
+    b?.test_area,
+    b?.category
+  );
+  if (numA != null && numB != null && numA !== numB) return numA - numB;
+  if (numA != null && numB == null) return -1;
+  if (numA == null && numB != null) return 1;
+  return String(a?.fixture_name || "").localeCompare(String(b?.fixture_name || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
 /**
  * Returns missing integers between the lowest and highest numbered fixtures.
  * Only considers fixtures that end with _NN (or Project_Area_NN).

@@ -18,7 +18,7 @@ export function normalizeCategoryToken(value) {
     .replace(/^_|_$/g, "");
 }
 
-/** FBT_Agora → FBT; TOOLS → TOOLS; L10_Racks → L10_Racks */
+/** FBT_Agora → FBT; TOOLS → TOOLS; Golden_Board → Golden_Board */
 export function testAreaNameStem(testArea) {
   const area = String(testArea || "").trim();
   if (!area) return "";

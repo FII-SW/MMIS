@@ -6,8 +6,8 @@ import AccessDenied from "../components/AccessDenied";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
+import FamilyField from "../components/FamilyField";
 import ProjectSelector from "../components/ProjectSelector";
-import { getProjects } from "../utils/projects";
 import { testAreasForProject } from "../utils/testAreas";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
 
@@ -33,6 +33,7 @@ export default function RestockNewStockPage() {
     item_min_count: "",
     item_manufacturer: "",
     item_type: "",
+    item_family: "",
     item_life_cycle: "",
     item_image_url: "",
     remarks: "",
@@ -199,6 +200,7 @@ export default function RestockNewStockPage() {
       item_min_count: parseInt(formData.item_min_count) || 0,
       item_manufacturer: formData.item_manufacturer || null,
       item_type: formData.item_type || null,
+      item_family: formData.item_family?.trim() || null,
       item_life_cycle: parseInt(formData.item_life_cycle) || null,
       item_image_url: imageUrl || null,
       employee_id: employeeId,
@@ -422,6 +424,12 @@ export default function RestockNewStockPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block mb-2 font-semibold text-gray-700 dark:text-gray-300">
+                  Item family
+                </label>
+                <FamilyField value={formData.item_family} onChange={handleChange} />
               </div>
               <div>
                 <label className="block mb-2 font-semibold text-gray-700 dark:text-gray-300">Life Cycle</label>

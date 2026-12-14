@@ -1,4 +1,6 @@
 export const PM_STATES = ["overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
+/** Status filter tiles on work lists — On Hold / Development cover out-of-service; no separate PM paused tile. */
+export const PM_FILTER_STATES = ["overdue", "due_soon", "never", "ok", "on_hold", "development"];
 export const PM_STATE_RANK = {
   overdue: 0,
   due_soon: 1,

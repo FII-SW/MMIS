@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../../api";
 import { isViewerUser } from "../../utils/auth";
 import { formatDate, formatDateTime } from "./formatDate";
 import { fixtureDetailUrl } from "./links";
 import { pmTypeLabel } from "./pmTypes";
+import { navigateFrom } from "../../utils/navigation";
 
 function daysOpen(createdAt) {
   if (!createdAt) return null;
@@ -13,6 +14,7 @@ function daysOpen(createdAt) {
 
 function IssueRow({ issue, showFixture, onResolved }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [resolving, setResolving] = useState(false);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -38,7 +40,7 @@ function IssueRow({ issue, showFixture, onResolved }) {
           {showFixture && (
             <button
               type="button"
-              onClick={() => navigate(fixtureDetailUrl(issue, { tab: "history" }))}
+              onClick={() => navigateFrom(navigate, location, fixtureDetailUrl(issue, { tab: "history" }))}
               className="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300"
             >
               {issue.fixture_name || `Fixture #${issue.fixture_id}`}

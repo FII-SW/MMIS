@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -59,6 +60,7 @@ export default function AlertsPage() {
   const [prSaving, setPrSaving] = useState(false);
   const [prError, setPrError] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
   const { addNotification } = useNotifications();
   const canRaisePr = hasAdminAccess(getTokenSession()?.role);
 
@@ -225,7 +227,7 @@ export default function AlertsPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Low Stock" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Low Stock" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto mb-6 max-w-6xl px-4 sm:px-6">
         <div className="mb-4 rounded-lg bg-white p-4 shadow transition-colors dark:bg-gray-800">

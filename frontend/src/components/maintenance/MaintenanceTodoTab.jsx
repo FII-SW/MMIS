@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../../api";
 import { getTokenSession, isViewerUser } from "../../utils/auth";
 import PMStatusBadge from "./PMStatusBadge";
@@ -10,6 +10,7 @@ import { PM_STATE_META, PM_STATE_RANK, describeDue } from "./pmStatus";
 import { PM_TYPE_LABELS, pmTypeLabel } from "./pmTypes";
 import PMCalendar from "./PMCalendar";
 import useStickyState from "./useStickyState";
+import { navigateFrom } from "../../utils/navigation";
 
 const TODO_STATES = ["overdue", "due_soon", "never"];
 const PAGE_SIZES = [25, 50, 100];
@@ -90,6 +91,7 @@ function TypeCard({ pmType, counts, active, onPick }) {
 
 export default function MaintenanceTodoTab({ status = "all", project = "", testArea = "", onStatusChange }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [fixtures, setFixtures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -364,7 +366,7 @@ export default function MaintenanceTodoTab({ status = "all", project = "", testA
       ) : view === "calendar" ? (
         <PMCalendar
           tasks={visible}
-          onOpen={({ fixture, pmType }) => navigate(fixtureDetailUrl(fixture, { tab: pmType }))}
+          onOpen={({ fixture, pmType }) => navigateFrom(navigate, location, fixtureDetailUrl(fixture, { tab: pmType }))}
         />
       ) : (
         <div className="overflow-hidden rounded-xl border bg-white shadow-md dark:border-gray-700 dark:bg-gray-800">
@@ -434,7 +436,7 @@ export default function MaintenanceTodoTab({ status = "all", project = "", testA
                     <td className="px-3 py-2.5 align-top text-right">
                       <button
                         type="button"
-                        onClick={() => navigate(fixtureDetailUrl(fixture, { tab: pmType }))}
+                        onClick={() => navigateFrom(navigate, location, fixtureDetailUrl(fixture, { tab: pmType }))}
                         className="whitespace-nowrap rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
                       >
                         {viewOnly ? "View →" : "Start PM →"}

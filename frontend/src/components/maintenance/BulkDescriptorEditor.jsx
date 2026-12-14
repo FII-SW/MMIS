@@ -95,7 +95,12 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
     [fixtures, drafts]
   );
 
-  const selectedCount = fixtures.filter((fx) => selected.has(fx.fixture_id)).length;
+  // fixture_id can arrive as number or string depending on the API payload — normalize so
+  // checkboxes, Apply, and Save all agree on the same Set membership.
+  const fixtureKey = (id) => String(id);
+  const isSelected = (id) => selected.has(fixtureKey(id));
+  const selectedFixtures = fixtures.filter((fx) => isSelected(fx.fixture_id));
+  const selectedCount = selectedFixtures.length;
   const allSelected = fixtures.length > 0 && selectedCount === fixtures.length;
 
   const setField = (fx, field, value) =>
@@ -108,105 +113,58 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
 
   const toggle = (id) =>
     setSelected((prev) => {
+      const key = fixtureKey(id);
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
   const toggleAll = () =>
-    setSelected(allSelected ? new Set() : new Set(fixtures.map((fx) => fx.fixture_id)));
+    setSelected(allSelected ? new Set() : new Set(fixtures.map((fx) => fixtureKey(fx.fixture_id))));
 
-  const applyToSelected = () => {
-    if (selectedCount === 0) return;
-    setDrafts((prev) => {
-      const next = { ...prev };
-      fixtures
-        .filter((fx) => selected.has(fx.fixture_id))
-        .forEach((fx) => {
-          const current = next[fx.fixture_id] || draftFor(fx);
-          const status = applyStatus.trim() ? applyStatus : current.lifecycle_status;
-          next[fx.fixture_id] = {
-            ...current,
-            manufacturer: applyManufacturer.trim() ? applyManufacturer : current.manufacturer,
-            production_line: applyLine.trim() ? applyLine : current.production_line,
-            category: applyCategory.trim()
-              ? normalizeCategoryToken(applyCategory)
-              : current.category,
-            lifecycle_status: status,
-            hold_reason:
-              status === "on_hold"
-                ? applyHold.trim()
-                  ? applyHold
-                  : current.hold_reason
-                : "",
-          };
-        });
-      return next;
-    });
-  };
-
-  const handleCancel = () => {
-    if (changed.length > 0 && !window.confirm(`Discard ${changed.length} unsaved change(s)?`)) return;
-    onClose();
-  };
-
-  const handleSave = async () => {
-    if (changed.length === 0) return;
-    const missingHold = changed.filter(
-      (fx) => isOnHold(drafts[fx.fixture_id]?.lifecycle_status) && !clean(drafts[fx.fixture_id]?.hold_reason)
+  const canApply =
+    selectedCount > 0 &&
+    Boolean(
+      applyLine.trim() ||
+        applyManufacturer.trim() ||
+        applyCategory.trim() ||
+        applyStatus.trim()
     );
-    if (missingHold.length > 0) {
-      setError(
-        `Select a hold location (Warehouse, PM, or N/A) for: ${missingHold
-          .slice(0, 5)
-          .map((fx) => fx.fixture_name)
-          .join(", ")}${missingHold.length > 5 ? "…" : ""}`
-      );
-      return;
-    }
-    const missingNumber = changed.filter((fx) => !clean(drafts[fx.fixture_id]?.fixture_number));
-    if (missingNumber.length > 0) {
-      setError(
-        `Fixture number is required to rebuild the name for: ${missingNumber
-          .slice(0, 5)
-          .map((fx) => fx.fixture_name)
-          .join(", ")}${missingNumber.length > 5 ? "…" : ""}`
-      );
-      return;
-    }
 
+  const buildBulkPatch = (fx, draft) => {
+    const baseline = draftFromFixture(fx);
+    const patch = { fixture_id: Number(fx.fixture_id) };
+    FIELD_KEYS.forEach((key) => {
+      if (key === "fixture_number") return;
+      const next = clean(draft[key]);
+      const prev = clean(baseline[key]);
+      if (next !== prev) {
+        if (key === "lifecycle_status") patch[key] = next || "production";
+        else if (key === "hold_reason") patch[key] = next || null;
+        else if (key === "category") patch[key] = next || null;
+        else patch[key] = next || null;
+      }
+    });
+    if (patch.lifecycle_status && patch.lifecycle_status !== "on_hold") {
+      patch.hold_reason = null;
+    }
+    const nextName = previewName(fx, draft);
+    if (nextName && nextName !== (fx.fixture_name || "")) {
+      patch.fixture_name = nextName;
+      patch.category = normalizeCategoryToken(draft.category) || null;
+    }
+    return patch;
+  };
+
+  const saveUpdates = async (updates) => {
+    if (updates.length === 0) {
+      setError("Nothing to save — the selected fixtures already have these values.");
+      return;
+    }
     setSaving(true);
     setError("");
     setSaveProgress("");
-    const updates = changed
-      .map((fx) => {
-        const draft = drafts[fx.fixture_id];
-        const baseline = draftFromFixture(fx);
-        const patch = { fixture_id: fx.fixture_id };
-        FIELD_KEYS.forEach((key) => {
-          if (key === "fixture_number") return;
-          const next = clean(draft[key]);
-          const prev = clean(baseline[key]);
-          if (next !== prev) {
-            if (key === "lifecycle_status") patch[key] = next || "production";
-            else if (key === "hold_reason") patch[key] = next || null;
-            else if (key === "category") patch[key] = next || null;
-            else patch[key] = next || null;
-          }
-        });
-        if (patch.lifecycle_status && patch.lifecycle_status !== "on_hold") {
-          patch.hold_reason = null;
-        }
-        const nextName = previewName(fx, draft);
-        if (nextName && nextName !== (fx.fixture_name || "")) {
-          patch.fixture_name = nextName;
-          patch.category = normalizeCategoryToken(draft.category) || null;
-        }
-        return patch;
-      })
-      .filter((row) => Object.keys(row).length > 1);
-
     try {
       const total = updates.length;
       for (let i = 0; i < updates.length; i += SAVE_CHUNK_SIZE) {
@@ -230,13 +188,92 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
     }
   };
 
-  const canApply =
-    selectedCount > 0 &&
-    (applyLine.trim() ||
-      applyManufacturer.trim() ||
-      applyCategory.trim() ||
-      applyStatus.trim() ||
-      (applyStatus === "on_hold" && applyHold.trim()));
+  /** Fill selected rows from the bulk bar and save them to the server in one step. */
+  const applyToSelected = async () => {
+    if (selectedCount === 0 || saving) return;
+    if (!canApply) return;
+
+    if (applyStatus === "on_hold" && !applyHold.trim()) {
+      setError("Select a hold location (Warehouse, PM, or N/A) before applying On Hold.");
+      return;
+    }
+
+    const nextDrafts = { ...drafts };
+    const updates = [];
+
+    for (const fx of selectedFixtures) {
+      const current = { ...(nextDrafts[fx.fixture_id] || draftFor(fx)) };
+      const status = applyStatus.trim() ? applyStatus : current.lifecycle_status;
+      const draft = {
+        ...current,
+        manufacturer: applyManufacturer.trim() ? applyManufacturer.trim() : current.manufacturer,
+        production_line: applyLine.trim() ? applyLine.trim() : current.production_line,
+        category: applyCategory.trim()
+          ? normalizeCategoryToken(applyCategory)
+          : current.category,
+        lifecycle_status: status,
+        hold_reason:
+          status === "on_hold"
+            ? applyHold.trim()
+              ? applyHold.trim()
+              : current.hold_reason
+            : "",
+      };
+      if (applyCategory.trim() && !clean(draft.fixture_number)) {
+        setError(
+          `Fixture number is missing for ${fx.fixture_name || fx.fixture_id}. Fill # in the row, then try again.`
+        );
+        return;
+      }
+      nextDrafts[fx.fixture_id] = draft;
+      const patch = buildBulkPatch(fx, draft);
+      if (Object.keys(patch).length > 1) updates.push(patch);
+    }
+
+    setDrafts(nextDrafts);
+    await saveUpdates(updates);
+  };
+
+  const handleCancel = () => {
+    if (changed.length > 0 && !window.confirm(`Discard ${changed.length} unsaved change(s)?`)) return;
+    onClose();
+  };
+
+  const handleSave = async () => {
+    if (changed.length === 0 || saving) return;
+    const missingHold = changed.filter(
+      (fx) => isOnHold(drafts[fx.fixture_id]?.lifecycle_status) && !clean(drafts[fx.fixture_id]?.hold_reason)
+    );
+    if (missingHold.length > 0) {
+      setError(
+        `Select a hold location (Warehouse, PM, or N/A) for: ${missingHold
+          .slice(0, 5)
+          .map((fx) => fx.fixture_name)
+          .join(", ")}${missingHold.length > 5 ? "…" : ""}`
+      );
+      return;
+    }
+    const renamed = changed.filter((fx) => {
+      const draft = drafts[fx.fixture_id];
+      const nextName = previewName(fx, draft);
+      return nextName && nextName !== (fx.fixture_name || "");
+    });
+    const missingNumber = renamed.filter((fx) => !clean(drafts[fx.fixture_id]?.fixture_number));
+    if (missingNumber.length > 0) {
+      setError(
+        `Fixture number is required to rebuild the name for: ${missingNumber
+          .slice(0, 5)
+          .map((fx) => fx.fixture_name)
+          .join(", ")}${missingNumber.length > 5 ? "…" : ""}`
+      );
+      return;
+    }
+
+    const updates = changed
+      .map((fx) => buildBulkPatch(fx, drafts[fx.fixture_id]))
+      .filter((row) => Object.keys(row).length > 1);
+    await saveUpdates(updates);
+  };
 
   return (
     <div className="rounded-xl border border-blue-200 bg-white shadow-sm dark:border-blue-800 dark:bg-gray-800">
@@ -261,7 +298,8 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
           <div>
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Edit fixture info</p>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Change Category / # to rename (e.g. Agora → V3AD). Also set Status, line, manufacturer, asset, serial.
+              Check fixtures, fill Category / Line / Manufacturer / Status, then click Apply &amp; save.
+              Or edit cells one-by-one and use Save.
             </p>
           </div>
           <div className="flex gap-2">
@@ -287,7 +325,7 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
 
         <div className="flex flex-col gap-2 rounded-lg bg-gray-50 p-2 dark:bg-gray-900/40">
           <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
-            {selectedCount} selected → apply same values
+            {selectedCount} selected → fill values below, then Apply &amp; save
           </span>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <input
@@ -347,10 +385,10 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
             <button
               type="button"
               onClick={applyToSelected}
-              disabled={!canApply}
+              disabled={!canApply || saving}
               className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              Apply to selected
+              {saving ? saveProgress || "Saving…" : "Apply & save"}
             </button>
           </div>
         </div>
@@ -385,7 +423,7 @@ export default function BulkDescriptorEditor({ fixtures, onClose, onSaved }) {
                   <td className="px-3 py-1.5">
                     <input
                       type="checkbox"
-                      checked={selected.has(fx.fixture_id)}
+                      checked={isSelected(fx.fixture_id)}
                       onChange={() => toggle(fx.fixture_id)}
                       aria-label={`Select ${fx.fixture_name}`}
                     />

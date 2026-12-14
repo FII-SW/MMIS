@@ -9,9 +9,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import ProgrammingError
 from .database import Base, engine
-from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers, purchase_requisitions
+from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers, purchase_requisitions, calibration, app_config
+from . import models_calibration  # noqa: F401  (registers calibration tables for create_all)
 from . import auth
 from .utils.scheduler import start_scheduler, stop_scheduler
+from .utils.protected_static import ProtectedStaticFiles
 import os
 import atexit
 
@@ -415,6 +417,22 @@ def ensure_servers_columns():
     )
 
 
+def ensure_inventory_family_column():
+    """Item family groups related part numbers (all projects)."""
+    _add_missing_columns(
+        "inventory",
+        {
+            "item_family": "VARCHAR(100)",
+        },
+    )
+
+
+def ensure_calibration_columns():
+    """Additive columns if the calibration tables were created by an earlier build."""
+    _add_missing_columns("calibration_assets", {"description": "VARCHAR(255)"})
+    _add_missing_columns("calibration_records", {"certificate_number": "VARCHAR(100)"})
+
+
 def run_startup_migrations():
     """Create missing tables and columns. Every uvicorn worker imports this module at the same
     time, so they take turns under a Postgres advisory lock instead of racing on CREATE/ALTER."""
@@ -430,6 +448,8 @@ def run_startup_migrations():
             ensure_ic_programming()
             ensure_keysight_fixtures()
             ensure_servers_columns()
+            ensure_inventory_family_column()
+            ensure_calibration_columns()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": MIGRATION_LOCK_ID})
 
@@ -447,7 +467,7 @@ os.makedirs(documents_upload_dir, exist_ok=True)
 
 # Mount static files directory for serving images
 uploads_base_dir = os.path.join(backend_dir, "uploads")
-app.mount("/uploads", StaticFiles(directory=uploads_base_dir), name="uploads")
+app.mount("/uploads", ProtectedStaticFiles(directory=uploads_base_dir), name="uploads")
 
 # CORS configuration - production ready with environment variable support
 # Default allows all origins for development, use CORS_ORIGINS env var for production
@@ -486,6 +506,8 @@ app.include_router(checklist_admin.router)
 app.include_router(notifications.router)
 app.include_router(servers.router)
 app.include_router(purchase_requisitions.router)
+app.include_router(calibration.router)
+app.include_router(app_config.router)
 
 @app.get("/")
 def root():

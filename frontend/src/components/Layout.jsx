@@ -62,11 +62,13 @@ export default function Layout({ children }) {
             { path: "/dashboard/return", label: "Return" },
           ]),
       ...(isAdmin ? [{ path: "/dashboard/restock", label: "Restock" }] : []),
+      { path: "/dashboard/stock", label: "Current Stock" },
       { path: "/dashboard/alerts", label: "Low Stock" },
       { path: "/dashboard/reports", label: "Reports" },
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
+      { path: "/dashboard/calibration", label: "Calibration" },
       // Inventory vs PM kept separate so the sidebar stays simple.
       ...(isAdmin ? [{ path: "/dashboard/fixtures", label: "Fixtures" }] : []),
       {

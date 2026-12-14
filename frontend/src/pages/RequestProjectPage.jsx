@@ -1,5 +1,6 @@
 // src/pages/RequestProjectPage.jsx
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import { useState, useEffect } from "react";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -10,6 +11,7 @@ import { soleTestAreaForProject } from "../utils/testAreas";
 
 export default function RequestProjectPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchInput, setSearchInput] = useState("");
   const [projects, setProjects] = useState(getProjects());
 
@@ -51,7 +53,7 @@ export default function RequestProjectPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Request" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Request" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:px-6">
         <p className="mb-3 text-center text-base font-semibold text-gray-700 dark:text-gray-300">

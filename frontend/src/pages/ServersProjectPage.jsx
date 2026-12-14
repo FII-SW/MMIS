@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { getProjects } from "../utils/projects";
@@ -7,6 +8,7 @@ import { SERVERS_INVENTORY_URL, SERVERS_TITLE, serversTestAreaUrl } from "../uti
 
 export default function ServersProjectPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [search, setSearch] = useState("");
   const [projects, setProjects] = useState(getProjects());
   const [counts, setCounts] = useState({});
@@ -54,7 +56,7 @@ export default function ServersProjectPage() {
 
   return (
     <div className="min-h-screen bg-transparent transition-colors">
-      <PageHeaderWithBack title={SERVERS_TITLE} onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title={SERVERS_TITLE} onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-5xl px-4 pb-8 sm:px-6">
         <div className="mb-3 flex flex-wrap items-center gap-2">

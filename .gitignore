@@ -48,3 +48,8 @@ backend/venv/
 *.bat
 backend/*.bat
 frontend/*.bat
+
+# Handoff bundle / docs for other departments (keep local only)
+MMIS_Handoff_Bundle.zip
+MMIS_Handoff_Bundle/
+docs/

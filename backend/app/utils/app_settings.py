@@ -58,6 +58,39 @@ SETTINGS = {
         "help": "Send the Monday reminder and the overdue alerts by email too, to people with an email address.",
         "default": "true",
     },
+    "calibration_reminders": {
+        "label": "Weekly calibration reminder to admins",
+        "type": "bool",
+        "help": (
+            "Every Monday at 7:15 AM, admins and Super Admins get one notification listing systems whose "
+            "calibration is overdue, failed, or due within the number of days below. Nothing is sent when "
+            "everything is up to date."
+        ),
+        "default": "true",
+    },
+    "calibration_reminder_days": {
+        "label": "Calibration reminder look-ahead (days)",
+        "type": "int",
+        "min": 7,
+        "max": 90,
+        "help": "Systems due within this many days are included in the weekly calibration reminder (7–90).",
+        "default": "30",
+    },
+    "calibration_reminder_emails": {
+        "label": "Also email the calibration reminder",
+        "type": "bool",
+        "help": "Send the weekly calibration reminder by email too, to admins with an email address.",
+        "default": "true",
+    },
+    "l6_dashboard_url": {
+        "label": "L6 Test Dashboard link (app launcher)",
+        "type": "url",
+        "help": (
+            "Address opened by the L6 Test Dashboard tile in the header app launcher. Leave empty to use the "
+            "built-in default. Change it here if the dashboard moves to another server — no redeploy needed."
+        ),
+        "default": "",
+    },
     "low_stock_emails": {
         "label": "Daily low-stock email to admins",
         "type": "bool",
@@ -111,6 +144,13 @@ def clean_setting(key: str, value) -> str:
                 status_code=400, detail=f"{meta['label']} must be between {meta['min']} and {meta['max']}"
             )
         return str(number)
+    if kind == "url" and text:
+        if not (text.lower().startswith("http://") or text.lower().startswith("https://")) or " " in text:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{SETTINGS[key]['label']} must be a web address starting with http:// or https://",
+            )
+        return text[:500]
     if kind == "date" and text:
         try:
             date.fromisoformat(text)

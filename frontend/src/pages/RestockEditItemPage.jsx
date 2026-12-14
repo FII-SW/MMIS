@@ -3,6 +3,7 @@ import { hasAdminAccess, isSuperAdminUser } from "../utils/auth";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import API from "../api";
 import AccessDenied from "../components/AccessDenied";
+import FamilyField from "../components/FamilyField";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
@@ -34,6 +35,7 @@ export default function RestockEditItemPage() {
     item_min_count: "",
     item_manufacturer: "",
     item_type: "",
+    item_family: "",
     item_life_cycle: "",
     item_current_quantity: "",
     item_unit_price: "",
@@ -103,6 +105,7 @@ export default function RestockEditItemPage() {
           item_min_count: itemData.item_min_count || "",
           item_manufacturer: itemData.item_manufacturer || "",
           item_type: itemData.item_type || "",
+          item_family: itemData.item_family || "",
           item_life_cycle: itemData.item_life_cycle || "",
           item_current_quantity: itemData.item_current_quantity || "",
           item_unit_price: itemData.item_unit_price || "",
@@ -233,6 +236,7 @@ export default function RestockEditItemPage() {
         item_min_count: parseInt(formData.item_min_count) || 0,
         item_manufacturer: formData.item_manufacturer || null,
         item_type: formData.item_type || null,
+        item_family: formData.item_family?.trim() || null,
         item_life_cycle: parseInt(formData.item_life_cycle) || 0,
         item_unit_price: formData.item_unit_price || null,
         item_image_url: formData.item_image_url || null,
@@ -555,6 +559,15 @@ export default function RestockEditItemPage() {
                         readOnly
                       />
                     )}
+                  </div>
+                  <div>
+                    <label className="block mb-2 font-semibold text-gray-700 dark:text-gray-300">Item family</label>
+                    <FamilyField
+                      value={formData.item_family}
+                      onChange={handleChange}
+                      readOnly={!isEditMode}
+                      currentItemId={Number(item_id) || null}
+                    />
                   </div>
                   <div>
                     <label className="block mb-2 font-semibold text-gray-700 dark:text-gray-300">Life Cycle</label>

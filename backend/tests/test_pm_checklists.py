@@ -28,7 +28,7 @@ class TestPMChecklists(unittest.TestCase):
         for area in ("BSI_Mobo", "BSI_Zebra", "BSI"):
             self.assertTrue(is_bsi_test_area(area))
             self.assertEqual(get_pm_types(area), ["weekly", "biweekly", "monthly"])
-        for area in ("TOOLS", "ORT", "L10_Racks", None, ""):
+        for area in ("TOOLS", None, ""):
             self.assertEqual(get_pm_types(area), [])
             self.assertIsNone(get_checklist("weekly", area))
             self.assertIsNone(get_checklist("monthly", area))

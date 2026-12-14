@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useNotifications } from "../../contexts/NotificationContext";
 import PMStatusBadge from "./PMStatusBadge";
 import { formatDate } from "./formatDate";
@@ -7,8 +7,9 @@ import { fixtureDetailUrl } from "./links";
 import { assignedByText } from "./assignment";
 import { PM_STATE_META, PM_STATE_RANK, describeDue } from "./pmStatus";
 import { pmTypeLabel } from "./pmTypes";
+import { navigateFrom } from "../../utils/navigation";
 
-const STATE_FILTERS = ["overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
+const STATE_FILTERS = ["overdue", "due_soon", "never", "ok", "on_hold", "development"];
 const NEW_FOR_DAYS = 7;
 const ASSIGNMENT_KINDS = ["pm_assignment", "pm_unassignment", "pm_weekly"];
 
@@ -131,6 +132,7 @@ function FixtureRow({ fixture, onOpen }) {
 
 export default function MyPMsTab({ data, loading, error, onReload, onOpenTodo }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { serverItems, markServerRead } = useNotifications();
   const [stateFilter, setStateFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -190,7 +192,7 @@ export default function MyPMsTab({ data, loading, error, onReload, onOpenTodo })
     );
   }, [fixtures, stateFilter, search]);
 
-  const openFixture = (fixture, pmType) => navigate(fixtureDetailUrl(fixture, { tab: pmType }));
+  const openFixture = (fixture, pmType) => navigateFrom(navigate, location, fixtureDetailUrl(fixture, { tab: pmType }));
 
   if (loading) {
     return <p className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">Loading your PM fixtures…</p>;

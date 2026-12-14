@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import API from "../api";
 import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { useNotifications } from "../contexts/NotificationContext";
@@ -169,7 +170,7 @@ export default function ReturnPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Return" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Return" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-xl px-4 pb-10">
         <div className="mb-4">

@@ -23,6 +23,9 @@ import RestockAddNewPage from "./pages/RestockAddNewPage";
 import RestockNewFixturePage from "./pages/RestockNewFixturePage";
 import RestockEditFixturePage from "./pages/RestockEditFixturePage";
 import CurrentInventoryReportPage from "./pages/CurrentInventoryReportPage";
+import CalibrationPage from "./pages/CalibrationPage";
+import FamilyManagerPage from "./pages/FamilyManagerPage";
+import CalibrationAssetPage from "./pages/CalibrationAssetPage";
 import LowStockReportPage from "./pages/LowStockReportPage";
 import CustomizedReportPage from "./pages/CustomizedReportPage";
 import SpendingReportPage from "./pages/SpendingReportPage";
@@ -72,6 +75,10 @@ export default function App() {
         <Route path="/dashboard/" element={withLayout(EVERYONE, <Dashboard />)} />
         <Route path="/dashboard/alerts" element={withLayout(EVERYONE, <AlertsPage />)} />
         <Route path="/dashboard/reports" element={withLayout(EVERYONE, <ReportsPage />)} />
+        <Route path="/dashboard/stock" element={withLayout(EVERYONE, <CurrentInventoryReportPage />)} />
+        <Route path="/dashboard/stock/families" element={withLayout(["admin"], <FamilyManagerPage />)} />
+        <Route path="/dashboard/calibration" element={withLayout(EVERYONE, <CalibrationPage />)} />
+        <Route path="/dashboard/calibration/:asset_id" element={withLayout(EVERYONE, <CalibrationAssetPage />)} />
         <Route path="/dashboard/reports/current-inventory" element={withLayout(EVERYONE, <CurrentInventoryReportPage />)} />
         <Route path="/dashboard/reports/low-stock" element={withLayout(EVERYONE, <LowStockReportPage />)} />
         <Route path="/dashboard/reports/customized" element={withLayout(EVERYONE, <CustomizedReportPage />)} />

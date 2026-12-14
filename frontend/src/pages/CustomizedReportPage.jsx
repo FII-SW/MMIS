@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -15,6 +16,7 @@ export default function CustomizedReportPage() {
   const [loading, setLoading] = useState(false);
   const [selectedTransactionId, setSelectedTransactionId] = useState(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Filter states
   const [testArea, setTestArea] = useState("");
@@ -144,7 +146,7 @@ export default function CustomizedReportPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Customized Report" onBack={() => navigate("/dashboard/reports")} />
+      <PageHeaderWithBack title="Customized Report" onBack={() => smartBack(navigate, location, "/dashboard/reports")} />
 
       {/* FILTER FORM */}
       <div className="max-w-4xl mx-auto px-8 mb-8">

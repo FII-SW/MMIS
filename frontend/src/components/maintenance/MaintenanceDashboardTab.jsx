@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../../api";
 import { isViewerUser } from "../../utils/auth";
 import { AnimatedNumber, HealthRing, LiveOpsClock } from "../DashboardMissionControl";
@@ -12,6 +12,7 @@ import { MAINTENANCE_PROJECTS_URL, fixtureDetailUrl, fixtureListUrl } from "./li
 import { PM_STATE_META, activePMCount } from "./pmStatus";
 import { PM_TYPE_LABELS, pmTypeLabel } from "./pmTypes";
 import useStickyState from "./useStickyState";
+import { navigateFrom } from "../../utils/navigation";
 
 const DEFAULT_FILTERS = { project: "", testArea: "", pmType: "all", preset: "7d", from: "", to: "" };
 const BAR_ORDER = ["ok", "due_soon", "overdue", "never"];
@@ -141,6 +142,7 @@ function useDebounced(value, delay) {
 
 export default function MaintenanceDashboardTab({ onOpenTab }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const viewOnly = isViewerUser();
   const [saved, setSaved] = useStickyState("mmis:pm-dashboard:filters", DEFAULT_FILTERS);
   const [search, setSearch] = useState("");
@@ -368,7 +370,7 @@ export default function MaintenanceDashboardTab({ onOpenTab }) {
                 <li key={`${item.fixture_id}-${item.pm_type}`}>
                   <button
                     type="button"
-                    onClick={() => navigate(fixtureDetailUrl(item, { tab: item.pm_type }))}
+                    onClick={() => navigateFrom(navigate, location, fixtureDetailUrl(item, { tab: item.pm_type }))}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-orange-50/80 dark:hover:bg-slate-800/80"
                   >
                     <span
@@ -585,7 +587,7 @@ export default function MaintenanceDashboardTab({ onOpenTab }) {
                     <li key={record.pm_id}>
                       <button
                         type="button"
-                        onClick={() => navigate(fixtureDetailUrl(record, { tab: "history" }))}
+                        onClick={() => navigateFrom(navigate, location, fixtureDetailUrl(record, { tab: "history" }))}
                         className="w-full px-4 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
                       >
                         <span className="flex items-center justify-between gap-2">

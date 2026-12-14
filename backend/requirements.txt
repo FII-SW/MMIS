@@ -8,3 +8,4 @@ pydantic
 python-multipart
 apscheduler
 reportlab>=4.0
+pypdf>=4.0

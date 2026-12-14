@@ -12,6 +12,12 @@ const RUN_NOW = {
     confirm: "Send the weekly PM reminder to everyone with assigned fixtures right now?",
     done: (n) => `Weekly reminder sent to ${n} people.`,
   },
+  calibration_reminders: {
+    job: "calibration_reminder",
+    label: "Send reminder now",
+    confirm: "Send the calibration reminder to all admins right now?\n\nIt lists systems that are overdue, failed, or due soon.",
+    done: (n) => (n ? `Calibration reminder sent to ${n} admin(s).` : "Nothing needs attention, so no reminder was sent."),
+  },
   pm_overdue_alerts: {
     job: "overdue_alerts",
     label: "Check for overdue PMs now",
@@ -125,10 +131,11 @@ export default function SettingsTab() {
               <p className="font-semibold text-gray-800 dark:text-gray-100">{setting.label}</p>
               <p className="text-sm text-gray-600 dark:text-gray-300">{setting.help}</p>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="w-56">
-                  <Label>{setting.type === "date" ? "Date" : setting.type === "int" ? "Days" : "Value"}</Label>
+                <label className={setting.type === "url" ? "w-full max-w-xl" : "w-56"}>
+                  <Label>{setting.type === "date" ? "Date" : setting.type === "int" ? "Days" : setting.type === "url" ? "Web address" : "Value"}</Label>
                   <input
-                    type={setting.type === "date" ? "date" : setting.type === "int" ? "number" : "text"}
+                    type={setting.type === "date" ? "date" : setting.type === "int" ? "number" : setting.type === "url" ? "url" : "text"}
+                    placeholder={setting.type === "url" ? "https://… (empty = built-in default)" : undefined}
                     min={setting.min}
                     max={setting.max}
                     className={FIELD}

@@ -1,5 +1,6 @@
 // src/pages/RestockProjectPage.jsx
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import { useEffect, useState } from "react";
 import { hasAdminAccess } from "../utils/auth";
 import AccessDenied from "../components/AccessDenied";
@@ -13,6 +14,7 @@ import { soleTestAreaForProject } from "../utils/testAreas";
 
 export default function RestockProjectPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [accessLevel, setAccessLevel] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
@@ -52,7 +54,7 @@ export default function RestockProjectPage() {
   // Check if user is admin
   if (loading) {
     return (
-      <PageLoadingState title="Restock" onBack={() => navigate("/dashboard")} />
+      <PageLoadingState title="Restock" onBack={() => smartBack(navigate, location)} />
     );
   }
 
@@ -85,7 +87,7 @@ export default function RestockProjectPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
 
-      <PageHeaderWithBack title="Restock" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Restock" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:px-6">
         <p className="mb-3 text-center text-base font-semibold text-gray-700 dark:text-gray-300">

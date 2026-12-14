@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { hasAdminAccess, isSuperAdminUser } from "../utils/auth";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { backToParent } from "../utils/navigation";
 import API from "../api";
 import AccessDenied from "../components/AccessDenied";
 import Header from "../components/Header";
@@ -9,7 +10,9 @@ import PageLoadingState from "../components/PageLoadingState";
 import ProjectSelector from "../components/ProjectSelector";
 import FixtureCategoryField from "../components/FixtureCategoryField";
 import FixtureDescriptorFields from "../components/FixtureDescriptorFields";
+import FixtureLifecycleFields from "../components/maintenance/FixtureLifecycleFields";
 import { apiErrorMessage } from "../utils/apiError";
+import { isOnHold } from "../utils/fixtureLifecycle";
 import { testAreasForProject } from "../utils/testAreas";
 import {
   categoryRequiredForTestArea,
@@ -28,6 +31,7 @@ export default function RestockEditFixturePage({
   const { fixture_id: fixtureIdParam } = useParams();
   const fixture_id = fixtureIdProp || fixtureIdParam;
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [fixture, setFixture] = useState(null);
   const [formData, setFormData] = useState({
@@ -41,6 +45,8 @@ export default function RestockEditFixturePage({
     fixture_serial_number: "",
     manufacturer: "",
     production_line: "",
+    lifecycle_status: "production",
+    hold_reason: "",
   });
   const [accessLevel, setAccessLevel] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -96,6 +102,8 @@ export default function RestockEditFixturePage({
           fixture_serial_number: fixtureData.fixture_serial_number || "",
           manufacturer: fixtureData.manufacturer || "",
           production_line: fixtureData.production_line || "",
+          lifecycle_status: fixtureData.lifecycle_status || "production",
+          hold_reason: fixtureData.hold_reason || "",
         });
         setTestAreaSearch(testArea);
       })
@@ -135,7 +143,7 @@ export default function RestockEditFixturePage({
   // Check if user is admin
   const handleBack = () => {
     if (onBack) onBack();
-    else navigate("/dashboard/restock/project");
+    else backToParent(navigate, location, "/dashboard/restock/project");
   };
 
   if (loading) {
@@ -178,6 +186,10 @@ export default function RestockEditFixturePage({
       alert("Category is required (e.g. V3AD, V2Ah, Agora).");
       return;
     }
+    if (isOnHold(formData.lifecycle_status) && !formData.hold_reason) {
+      alert("Select a hold location: Warehouse, PM, or N/A.");
+      return;
+    }
 
     const finalFixtureName = composeFixtureName({
       projectName: formData.project_name,
@@ -196,6 +208,8 @@ export default function RestockEditFixturePage({
         fixture_serial_number: formData.fixture_serial_number.trim(),
         manufacturer: formData.manufacturer.trim() || null,
         production_line: formData.production_line.trim() || null,
+        lifecycle_status: formData.lifecycle_status || "production",
+        hold_reason: isOnHold(formData.lifecycle_status) ? formData.hold_reason : null,
       });
 
       alert("Fixture updated successfully!");
@@ -310,6 +324,21 @@ export default function RestockEditFixturePage({
               value={formData.category}
               onChange={(category) => setFormData((prev) => ({ ...prev, category }))}
             />
+
+            <div>
+              <label className="block mb-2 font-semibold text-gray-700 dark:text-gray-300">
+                Production status
+              </label>
+              <FixtureLifecycleFields
+                lifecycleStatus={formData.lifecycle_status}
+                holdReason={formData.hold_reason}
+                onChange={(field, value) => setFormData((prev) => ({ ...prev, [field]: value }))}
+                labelClassName="mb-2 block font-semibold text-gray-700 dark:text-gray-300"
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Production / On Hold / Development. On Hold and Development are left out of PM overdue.
+              </p>
+            </div>
 
             {/* Fixture Number */}
             <div>

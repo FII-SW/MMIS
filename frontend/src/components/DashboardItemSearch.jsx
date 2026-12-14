@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { isViewerUser } from "../utils/auth";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
+import { navigateFrom } from "../utils/navigation";
 
 const MIN_SEARCH_LENGTH = 2;
 const MAX_RESULTS = 50;
@@ -50,6 +51,7 @@ const TONE_CLASS = {
 
 export default function DashboardItemSearch({ inventory = [] }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const viewOnly = isViewerUser();
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -151,7 +153,7 @@ export default function DashboardItemSearch({ inventory = [] }) {
     if (testArea && projectRequiresTestArea(project)) {
       url += `&test_area=${encodeURIComponent(testArea)}`;
     }
-    navigate(url);
+    navigateFrom(navigate, location, url);
   };
 
   const clearAll = () => {

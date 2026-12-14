@@ -40,6 +40,7 @@ class InventoryBase(BaseModel):
     item_unit_price: Optional[Union[str, Decimal, float]] = None
     item_manufacturer: Optional[str]
     item_type: Optional[str]
+    item_family: Optional[str] = None
     test_area: Optional[str]
     project_name: Optional[str]
     item_life_cycle: Optional[int]

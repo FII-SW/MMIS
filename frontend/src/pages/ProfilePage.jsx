@@ -1,6 +1,7 @@
 // src/pages/ProfilePage.jsx
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -11,6 +12,7 @@ export default function ProfilePage() {
   const [employeeData, setEmployeeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -46,7 +48,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <PageLoadingState title="My Profile" onBack={() => navigate("/dashboard")} message="Loading profile..." />
+      <PageLoadingState title="My Profile" onBack={() => smartBack(navigate, location)} message="Loading profile..." />
     );
   }
 
@@ -54,7 +56,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-screen bg-transparent">
         <Header />
-        <PageHeaderWithBack title="My Profile" onBack={() => navigate("/dashboard")} />
+        <PageHeaderWithBack title="My Profile" onBack={() => smartBack(navigate, location)} />
         <div className="flex items-center justify-center min-h-[40vh] px-4">
           <p className="text-red-500 dark:text-red-400">Failed to load profile data</p>
         </div>
@@ -66,7 +68,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-transparent">
       <Header />
 
-      <PageHeaderWithBack title="My Profile" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="My Profile" onBack={() => smartBack(navigate, location)} />
 
       <div className="max-w-4xl mx-auto px-4">
         <div className="bg-white rounded-xl shadow-lg p-8 border border-gray-200">

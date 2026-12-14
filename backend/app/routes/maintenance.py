@@ -848,7 +848,7 @@ async def upload_board_test_screenshot(
     request: Request,
     file: UploadFile = File(...),
 ):
-    """Upload a screenshot of the board pass record (editors)."""
+    """Upload a screenshot of the board test record (editors)."""
     require_editor(request)
     upload_dir = _board_screenshots_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -951,7 +951,7 @@ def create_pm_record(
     if not board_status:
         board_missing.append("Board Pass/Fail status")
     if not board_shot:
-        board_missing.append("Screenshot of the pass record")
+        board_missing.append("Screenshot of the board test record")
     if board_missing:
         raise HTTPException(
             status_code=400,
@@ -960,11 +960,7 @@ def create_pm_record(
                 "If those fields are missing on this page, press Ctrl+F5 (Mac: Cmd+Shift+R) to reload MMIS, then fill Board validation and submit again."
             ),
         )
-    if board_status != "pass":
-        raise HTTPException(
-            status_code=400,
-            detail="Board test must Pass before the fixture can be released back to production.",
-        )
+    # Pass or Fail both save the PM record; Fail is kept for history / follow-up.
 
     if not payload.confirm_duplicate:
         window_start = datetime.now(timezone.utc) - timedelta(hours=PM_DUPLICATE_WINDOW_HOURS)

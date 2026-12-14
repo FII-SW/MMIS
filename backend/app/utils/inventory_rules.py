@@ -49,8 +49,6 @@ DEFAULT_TEST_AREAS = (
     "ICT_Agora",
     "FBT_Agora",
     "TOOLS",
-    "ORT",
-    "L10_Racks",
     "Golden_Board",
     "3070",
     IC_PROGRAMMING_TEST_AREA,

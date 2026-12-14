@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -279,6 +280,7 @@ const TD = "p-3 text-sm text-gray-800 dark:text-gray-200";
 
 export default function PMReportPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [filters, setFilters] = useState(defaultFilters);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -524,7 +526,7 @@ export default function PMReportPage() {
   };
 
   const fixtureLink = (row) => (
-    <Link to={fixtureDetailUrl(row)} className="font-semibold text-blue-700 hover:underline dark:text-blue-400">
+    <Link to={fixtureDetailUrl(row)} state={{ from: `${location.pathname}${location.search || ""}` }} className="font-semibold text-blue-700 hover:underline dark:text-blue-400">
       {row.fixture_name || `Fixture ${row.fixture_id}`}
     </Link>
   );
@@ -532,7 +534,7 @@ export default function PMReportPage() {
   return (
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
-      <PageHeaderWithBack title="Preventive Maintenance Report" onBack={() => navigate("/dashboard/reports")} />
+      <PageHeaderWithBack title="Preventive Maintenance Report" onBack={() => smartBack(navigate, location, "/dashboard/reports")} />
 
       <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 sm:px-8">
         {/* FILTERS */}

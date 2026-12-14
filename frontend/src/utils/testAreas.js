@@ -12,12 +12,13 @@ export const DEFAULT_TEST_AREAS = [
   "ICT_Agora",
   "FBT_Agora",
   "TOOLS",
-  "ORT",
-  "L10_Racks",
   "Golden_Board",
   "3070",
   "IC_Programming",
 ];
+
+/** Removed from the product — never show in pickers, filters, or reports. */
+export const REMOVED_TEST_AREAS = ["ORT", "L10_Racks"];
 
 export const KEYSIGHT_PROJECT = "Keysight";
 export const KEYSIGHT_TEST_AREA = "3070";
@@ -38,6 +39,14 @@ function normalizeProject(projectName) {
   return name;
 }
 
+function isHiddenOnPicker(area) {
+  return PROJECT_SCOPED_TEST_AREAS.includes(area) || REMOVED_TEST_AREAS.includes(area);
+}
+
+function isRemovedArea(area) {
+  return REMOVED_TEST_AREAS.includes(area);
+}
+
 /** Board-project defaults: hide Keysight 3070 and IC_Programming. */
 export const BOARD_TEST_AREAS = DEFAULT_TEST_AREAS.filter(
   (area) => !PROJECT_SCOPED_TEST_AREAS.includes(area)
@@ -45,7 +54,7 @@ export const BOARD_TEST_AREAS = DEFAULT_TEST_AREAS.filter(
 
 /** Merge predefined test areas with any values found in data. */
 export const getTestAreas = (fromData = []) => {
-  const fromItems = fromData.filter(Boolean);
+  const fromItems = fromData.filter((area) => area && !isRemovedArea(area));
   return [...new Set([...DEFAULT_TEST_AREAS, ...fromItems])].sort();
 };
 
@@ -58,9 +67,7 @@ export const testAreasForProject = (projectName, fromData = []) => {
   if (name === IC_PROGRAMMING_PROJECT) {
     return [IC_PROGRAMMING_TEST_AREA];
   }
-  const fromItems = (fromData || []).filter(
-    (area) => area && !PROJECT_SCOPED_TEST_AREAS.includes(area)
-  );
+  const fromItems = (fromData || []).filter((area) => area && !isHiddenOnPicker(area));
   return [...new Set([...BOARD_TEST_AREAS, ...fromItems])];
 };
 
@@ -86,9 +93,7 @@ export const getMaintenanceTestAreas = (fromData = [], projectName = null) => {
   const allowedDefaults = BOARD_TEST_AREAS.filter(
     (area) => !STOCK_ONLY_AREAS.includes(area) || (fromData || []).includes(area)
   );
-  const present = new Set(
-    (fromData || []).filter((area) => area && !PROJECT_SCOPED_TEST_AREAS.includes(area))
-  );
+  const present = new Set((fromData || []).filter((area) => area && !isHiddenOnPicker(area)));
   const extras = [...present].filter((area) => !BOARD_TEST_AREAS.includes(area)).sort();
   return [...allowedDefaults, ...extras].filter((area) => area !== "TOOLS");
 };

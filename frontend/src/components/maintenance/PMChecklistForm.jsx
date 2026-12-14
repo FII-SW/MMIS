@@ -180,8 +180,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
     if (!board.serial.trim()) return "Enter the board serial number.";
     if (!board.gpn.trim()) return "Enter the GPN number.";
     if (!board.status) return "Select board Pass or Fail.";
-    if (board.status !== "pass") return "Board test must Pass before release back to production.";
-    if (!board.screenshotUrl) return "Upload a screenshot of the pass record.";
+    if (!board.screenshotUrl) return "Upload a screenshot of the board test record.";
     return "";
   };
 
@@ -587,14 +586,14 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
               ))}
             </div>
             {board.status === "fail" && (
-              <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                Board must Pass before this fixture can be released back to production.
+              <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                Fail will be saved on this PM record. Do not release the fixture to production until it Passes.
               </p>
             )}
           </div>
           <div className="md:col-span-2">
             <span className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
-              Screenshot of the pass record <span className="text-red-500">*</span>
+              Screenshot of the board test record <span className="text-red-500">*</span>
             </span>
             <input
               type="file"
@@ -617,7 +616,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
                 >
                   <img
                     src={mediaUrl(board.screenshotUrl)}
-                    alt="Board pass record"
+                    alt="Board test record"
                     className="h-28 w-auto max-w-full object-contain bg-gray-50 dark:bg-gray-900"
                   />
                 </a>

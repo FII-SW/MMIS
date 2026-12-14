@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { hasAdminAccess } from "../utils/auth";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { backToParent } from "../utils/navigation";
 import API from "../api";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
@@ -193,7 +194,7 @@ export default function ItemRequestPage() {
 
   const handleBack = () => {
     if (!project) {
-      navigate("/dashboard/request");
+      backToParent(navigate, location, "/dashboard/request");
       return;
     }
     let url = `/dashboard/request/search?project=${encodeURIComponent(project)}`;
@@ -206,7 +207,8 @@ export default function ItemRequestPage() {
     if (fromMaintenance) {
       url += "&from=maintenance";
     }
-    navigate(url);
+    // Opened from the dashboard search (or anywhere else that passed it)? Go back there.
+    backToParent(navigate, location, url);
   };
 
   // MUST COME AFTER HOOKS

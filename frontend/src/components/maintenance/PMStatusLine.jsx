@@ -4,10 +4,9 @@ const PARTS = [
   { state: "never", label: "never done", className: "text-gray-500 dark:text-gray-400" },
   { state: "on_hold", label: "on hold", className: "text-amber-700 dark:text-amber-400" },
   { state: "development", label: "development", className: "text-violet-700 dark:text-violet-400" },
-  { state: "paused", label: "paused", className: "text-slate-500 dark:text-slate-400" },
 ];
 
-const COUNT_STATES = ["overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
+const COUNT_STATES = ["overdue", "due_soon", "never", "ok", "on_hold", "development"];
 
 /** One short, colour-coded PM status line for a project / test-area card. */
 export default function PMStatusLine({ counts, emptyLabel = "No PM fixtures" }) {

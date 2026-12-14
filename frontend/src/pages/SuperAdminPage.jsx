@@ -1,4 +1,5 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { smartBack } from "../utils/navigation";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import AnnouncementsTab from "../components/superadmin/AnnouncementsTab";
@@ -23,6 +24,7 @@ const TABS = [
 
 export default function SuperAdminPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const active = TABS.find((tab) => tab.id === searchParams.get("tab")) || TABS[0];
   const { Component } = active;
@@ -30,7 +32,7 @@ export default function SuperAdminPage() {
   return (
     <div className="min-h-screen bg-transparent transition-colors">
       <Header />
-      <PageHeaderWithBack title="Super Admin" onBack={() => navigate("/dashboard")} />
+      <PageHeaderWithBack title="Super Admin" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto max-w-7xl space-y-4 px-4 pb-10 sm:px-8">
         <div className="flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800">
