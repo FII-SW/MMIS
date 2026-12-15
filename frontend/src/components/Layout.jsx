@@ -62,7 +62,6 @@ export default function Layout({ children }) {
             { path: "/dashboard/return", label: "Return" },
           ]),
       ...(isAdmin ? [{ path: "/dashboard/restock", label: "Restock" }] : []),
-      { path: "/dashboard/stock", label: "Current Stock" },
       { path: "/dashboard/alerts", label: "Low Stock" },
       { path: "/dashboard/reports", label: "Reports" },
       { path: "/dashboard/activity", label: "Activity History" },

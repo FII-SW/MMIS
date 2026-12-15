@@ -125,6 +125,14 @@ export default function Login() {
                 Caps Lock is on
               </p>
             )}
+            <div className="mt-1.5 text-right">
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </div>
 
           {error && (

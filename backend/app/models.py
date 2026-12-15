@@ -22,9 +22,26 @@ class Employee(Base):
     employee_active = Column(Boolean, nullable=False, default=True, server_default="true")
     # Set when a Super Admin creates the account or resets the password; cleared when they change it.
     employee_must_change_password = Column(Boolean, nullable=False, default=False, server_default="false")
+    # SHA-256 of a single-use forgot-password token. The raw token is only emailed.
+    password_reset_token_hash = Column(String(64), nullable=True, index=True)
+    password_reset_expires_at = Column(DateTime(timezone=True), nullable=True)
 
      # Relationship: one employee → many transactions
     transactions = relationship("Transaction", back_populates="employee")
+
+
+class PasswordResetToken(Base):
+    """One-time link from “Forgot password” emails. Raw token is emailed; only the hash is stored."""
+
+    __tablename__ = "password_reset_tokens"
+
+    token_id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
 
 class Fixture(Base):
     __tablename__ = "fixtures"

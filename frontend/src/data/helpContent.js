@@ -343,7 +343,7 @@ export const HELP_ARTICLES = [
           "A Biweekly PM also counts as that week’s Weekly PM. A Monthly PM also counts for Weekly and Biweekly — no need to do all three on the same day.",
           "Monthly PM is due one calendar month after the last completed date (done on the 5th → next due on the 5th next month). Completing early does not push the next due almost two months out.",
           "ICT_Mobo / ICT_Agora (board projects): Monthly GL6 ICT Fixtures PM. Not used on IC Programming, Keysight, or Flying Probe.",
-          "Keysight / 3070: Monthly Keysight i3070 System PM (DOC-001523).",
+          "Keysight / 3070: Calibration module (6-month cycle) — not fixture Monthly PM.",
           "Other test areas have no PM checklist yet. Quarterly PM will appear once its checklist is set up.",
         ],
       },
@@ -515,7 +515,7 @@ export const HELP_ARTICLES = [
     title: "Keysight / 3070",
     icon: "🧪",
     category: "Workflows",
-    summary: "Keysight project with test area 3070 for stock and fixture PM.",
+    summary: "Keysight project with test area 3070 for stock and Calibration.",
     roles: ["admin", "user"],
     sections: [
       {
@@ -536,7 +536,7 @@ export const HELP_ARTICLES = [
         heading: "Fixture Maintenance",
         steps: [
           "Fixture Maintenance → Keysight → 3070 → open Keysight_3070_01 … _70.",
-          "Monthly PM uses the Keysight i3070 checklist (DOC-001523), not the GL6 ICT fixture list.",
+          "Keysight systems use Calibration (6-month cycle), not Monthly PM. Open the Calibration tab on the fixture.",
           "Parts taken from stock deduct from Keysight inventory.",
         ],
       },

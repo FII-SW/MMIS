@@ -15,7 +15,26 @@ SMTP_PORT=587                       # SMTP port (usually 587 for TLS)
 SMTP_USERNAME=your-email@gmail.com  # Your email address
 SMTP_PASSWORD=your-app-password     # Your email password or app-specific password
 EMAIL_FROM=your-email@gmail.com     # Sender email address (defaults to SMTP_USERNAME)
+
+# Public web address of the MMIS frontend (used in Forgot password emails)
+MMIS_APP_URL=https://your-mmis-host.example.com
 ```
+
+### Microsoft 365 / Outlook (Foxconn / @fii-usa.com) example
+Forgot-password emails are **sent by** the SMTP account below, and **received at** whatever address is stored on each employee in MMIS (`employee_email`). Those can be different.
+
+```bash
+SMTP_SERVER=smtp.office365.com
+SMTP_PORT=587
+SMTP_USERNAME=noreply@fii-usa.com          # or a shared mailbox IT allows for SMTP
+SMTP_PASSWORD=your-app-or-mailbox-password
+EMAIL_FROM=noreply@fii-usa.com
+MMIS_APP_URL=https://your-mmis-frontend-host
+```
+
+Notes:
+- Many FII tenants block basic SMTP auth. If login fails, ask IT for an approved relay / app password / Graph mail send option.
+- Put each person’s work email on their MMIS user (e.g. `gondela.saketh@fii-usa.com`) so reset mail goes to their inbox — Super Admin → Users, or when they signed up.
 
 ### Gmail Configuration Example
 If using Gmail:
@@ -54,7 +73,16 @@ SMTP_PORT=587
 SMTP_USERNAME=your-email@gmail.com
 SMTP_PASSWORD=your-app-password
 EMAIL_FROM=your-email@gmail.com
+MMIS_APP_URL=https://your-mmis-host.example.com
 ```
+
+### Forgot password
+Users open **Forgot password?** on the sign-in page and enter **username + email** (both must match the employee record).
+
+- **With SMTP:** MMIS emails a one-time link (`MMIS_APP_URL` should be the frontend origin).
+- **Without SMTP:** MMIS shows a **Continue — choose a new password** button on screen so the person can finish the reset in the browser. Super Admins also get an in-app notification.
+
+SMTP is optional for this flow.
 
 Then install `python-dotenv` and load it in your application:
 ```bash

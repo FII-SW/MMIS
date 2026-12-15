@@ -20,6 +20,11 @@ EMAIL_FROM = os.getenv("EMAIL_FROM", SMTP_USERNAME)
 APP_URL = os.getenv("MMIS_APP_URL", "").rstrip("/")
 
 
+def smtp_configured() -> bool:
+    """True when SMTP username + password are set (mail can be attempted)."""
+    return bool(SMTP_USERNAME and SMTP_PASSWORD)
+
+
 def _send(msg) -> bool:
     if SMTP_USERNAME and SMTP_PASSWORD:
         with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
@@ -64,6 +69,41 @@ def send_list_email(
         return _send(msg)
     except Exception as e:
         print(f"[EMAIL SERVICE] Error sending '{subject}' to {recipient_email}: {str(e)}")
+        return False
+
+
+def send_password_reset_email(recipient_email: str, recipient_name: str, reset_url: str) -> bool:
+    """Send a one-time password reset link (Forgot password)."""
+    if not recipient_email or not reset_url:
+        return False
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["From"] = EMAIL_FROM
+        msg["To"] = recipient_email
+        msg["Subject"] = "MMIS: Reset your password"
+        html_body = f"""
+        <html><body>
+          <p>Hi {escape(recipient_name or "there")},</p>
+          <p>We received a request to reset your MMIS password. Click the link below
+          (it expires in <b>1 hour</b> and can be used only once):</p>
+          <p><a href="{escape(reset_url)}">Reset my password</a></p>
+          <p style="word-break:break-all;color:#555;font-size:12px;">{escape(reset_url)}</p>
+          <p>If you did not ask for this, you can ignore this email — your password stays the same.</p>
+          <p>Best regards,<br>MMIS System</p>
+        </body></html>
+        """
+        text_body = (
+            f"Hi {recipient_name or 'there'},\n\n"
+            "We received a request to reset your MMIS password.\n"
+            f"Open this link within 1 hour (one-time use):\n{reset_url}\n\n"
+            "If you did not ask for this, ignore this email.\n\n"
+            "Best regards,\nMMIS System"
+        )
+        msg.attach(MIMEText(text_body, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
+        return _send(msg)
+    except Exception as e:
+        print(f"[EMAIL SERVICE] Error sending password reset to {recipient_email}: {str(e)}")
         return False
 
 
@@ -232,4 +272,3 @@ Project: {item.get('project_name', 'N/A')}
     except Exception as e:
         print(f"[EMAIL SERVICE] Error sending email to {recipient_email}: {str(e)}")
         return False
-

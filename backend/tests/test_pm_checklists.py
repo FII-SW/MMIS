@@ -24,7 +24,8 @@ class TestPMChecklists(unittest.TestCase):
             self.assertEqual(get_pm_types(area, "Bondi Beach"), ["monthly"])
             self.assertEqual(get_pm_types(area, "Astoria"), ["monthly"])
         self.assertTrue(is_keysight_test_area("3070"))
-        self.assertEqual(get_pm_types("3070", "Keysight"), ["monthly"])
+        # Keysight / 3070 uses Calibration, not fixture Monthly PM.
+        self.assertEqual(get_pm_types("3070", "Keysight"), [])
         for area in ("BSI_Mobo", "BSI_Zebra", "BSI"):
             self.assertTrue(is_bsi_test_area(area))
             self.assertEqual(get_pm_types(area), ["weekly", "biweekly", "monthly"])

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { backToParent } from "../utils/navigation";
+import { backToParent, navigateFrom } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
@@ -23,14 +23,163 @@ import PMIssuesList from "../components/maintenance/PMIssuesList";
 import PMAssignmentCard from "../components/maintenance/PMAssignmentCard";
 import { FIXTURE_MAINTENANCE_TITLE, MAINTENANCE_PROJECTS_URL, fixtureListUrl, testAreaUrl } from "../components/maintenance/links";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
-import { isViewerUser } from "../utils/auth";
+import { isViewerUser, isAdminUser } from "../utils/auth";
 import { useNotifications } from "../contexts/NotificationContext";
+import { isKeysightFixture, matchCalibrationAsset } from "../utils/keysight";
+import { CAL_STATUS_META, describeCalDue, formatCalDate } from "../utils/calibration";
+import { apiErrorMessage } from "../utils/apiError";
 
 const NEXT_ACTION_TONE = {
   overdue: "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200",
   due_soon: "border-yellow-300 bg-yellow-50 text-yellow-900 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200",
   never: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100",
 };
+
+function FixtureCalibrationPanel({ fixture, onOpen }) {
+  const [asset, setAsset] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const canCreate = isAdminUser();
+
+  const load = useCallback(async () => {
+    if (!fixture) return;
+    setLoading(true);
+    setError("");
+    try {
+      const params = { project: "Keysight" };
+      if (fixture.fixture_name) params.q = fixture.fixture_name;
+      const res = await API.get("/calibration/assets", { params });
+      let list = res.data || [];
+      let matched = matchCalibrationAsset(fixture, list);
+      if (!matched && (fixture.fixture_serial_number || fixture.asset_tag)) {
+        const broader = await API.get("/calibration/assets", { params: { project: "Keysight" } });
+        matched = matchCalibrationAsset(fixture, broader.data || []);
+      }
+      setAsset(matched);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not load calibration."));
+      setAsset(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [fixture]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const createFromFixture = async () => {
+    if (!fixture || creating) return;
+    setCreating(true);
+    setError("");
+    try {
+      const res = await API.post("/calibration/assets", {
+        asset_name: fixture.fixture_name,
+        asset_tag: fixture.asset_tag || "",
+        serial_number: fixture.fixture_serial_number || "",
+        manufacturer: fixture.manufacturer || "Keysight",
+        project_name: "Keysight",
+        description: "Keysight 3070",
+        location: fixture.production_line || "",
+      });
+      setAsset(res.data);
+      onOpen?.(res.data);
+    } catch (err) {
+      if (err?.response?.status === 409) {
+        await load();
+        setError("A calibration asset with this name already exists — refresh and open it.");
+      } else {
+        setError(apiErrorMessage(err, "Could not add this fixture to Calibration."));
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  if (loading) {
+    return <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading calibration…</p>;
+  }
+
+  if (asset) {
+    const meta = CAL_STATUS_META[asset.status] || CAL_STATUS_META.never;
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          Keysight systems use <span className="font-semibold">Calibration</span> (6-month cycle), not Monthly PM.
+        </p>
+        <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-base font-semibold text-gray-900 dark:text-gray-100">{asset.asset_name}</p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {[asset.serial_number && `S/N ${asset.serial_number}`, asset.asset_tag && `Tag ${asset.asset_tag}`]
+                  .filter(Boolean)
+                  .join(" · ") || "No serial / tag on file"}
+              </p>
+            </div>
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${meta.tone}`}>{meta.label}</span>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-gray-500 dark:text-gray-400">Last calibrated</dt>
+              <dd className="font-medium text-gray-800 dark:text-gray-200">{formatCalDate(asset.last_calibration_date)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500 dark:text-gray-400">Next due</dt>
+              <dd className="font-medium text-gray-800 dark:text-gray-200">{formatCalDate(asset.next_due_date)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500 dark:text-gray-400">Due</dt>
+              <dd className="font-medium text-gray-800 dark:text-gray-200">{describeCalDue(asset.days_until_due)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500 dark:text-gray-400">Result</dt>
+              <dd className="font-medium capitalize text-gray-800 dark:text-gray-200">{asset.last_result || "—"}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            onClick={() => onOpen?.(asset)}
+            className="mt-4 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            Open calibration record
+          </button>
+        </div>
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 py-2">
+      <p className="text-sm text-gray-600 dark:text-gray-300">
+        Keysight systems use <span className="font-semibold">Calibration</span>, not Monthly PM. No calibration asset is
+        linked to <span className="font-semibold">{fixture.fixture_name}</span> yet.
+      </p>
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        {canCreate && (
+          <button
+            type="button"
+            onClick={createFromFixture}
+            disabled={creating}
+            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {creating ? "Adding…" : "Add to Calibration"}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onOpen?.(null)}
+          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+        >
+          Open Calibration list
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function PMStatusCard({ title, entry, onStart }) {
   return (
@@ -85,15 +234,17 @@ export default function MaintenanceFixtureDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const viewOnly = isViewerUser();
+  const keysight = isKeysightFixture(fixture);
 
-  const pmTypes = pmStatus?.pm_types || [];
+  const pmTypes = keysight ? [] : pmStatus?.pm_types || [];
   const tabs = [
     { id: "details", label: "Details" },
+    ...(keysight ? [{ id: "calibration", label: "Calibration" }] : []),
     ...pmTypes.map((type) => ({ id: type, label: pmTypeLabel(type) })),
     { id: "history", label: `PM History (${pmRecords.length})` },
     { id: "spare-parts", label: `Spare Parts (${spareParts.length})` },
   ];
-  const requestedTab = params.get("tab") || "details";
+  const requestedTab = params.get("tab") || (keysight ? "calibration" : "details");
   const activeTab = tabs.some((t) => t.id === requestedTab) ? requestedTab : "details";
   const nextAction = pmTypes
     .map((type) => ({ type, entry: pmStatus?.status?.[type] }))
@@ -301,7 +452,11 @@ export default function MaintenanceFixtureDetailPage() {
           </div>
         )}
 
-        {pmTypes.length > 0 ? (
+        {keysight ? (
+          <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
+            Keysight / 3070 systems use the <button type="button" onClick={() => setActiveTab("calibration")} className="font-semibold underline">Calibration</button> tab (6-month cycle). Monthly PM is not used here.
+          </p>
+        ) : pmTypes.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {pmTypes.map((type) => (
               <PMStatusCard
@@ -314,7 +469,7 @@ export default function MaintenanceFixtureDetailPage() {
           </div>
         ) : (
           <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            PM checklists are configured for FBT (weekly, biweekly), BSI (weekly, biweekly, monthly), and ICT (monthly) fixtures only.
+            PM checklists are configured for FBT (weekly, biweekly), BSI (weekly, biweekly, monthly), and ICT (monthly) fixtures only. Keysight uses Calibration.
           </p>
         )}
 
@@ -343,6 +498,18 @@ export default function MaintenanceFixtureDetailPage() {
                 onUpdated={(updated) => {
                   setFixture(updated);
                   addNotification(`Updated fixture info for ${updated.fixture_name}.`);
+                }}
+              />
+            )}
+            {activeTab === "calibration" && keysight && (
+              <FixtureCalibrationPanel
+                fixture={fixture}
+                onOpen={(asset) => {
+                  if (asset?.asset_id) {
+                    navigateFrom(navigate, location, `/dashboard/calibration/${asset.asset_id}`);
+                  } else {
+                    navigateFrom(navigate, location, "/dashboard/calibration");
+                  }
                 }}
               />
             )}

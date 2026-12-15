@@ -338,8 +338,13 @@ def configured_pm_types() -> set[str]:
 
 
 def get_pm_types(test_area: str | None, project_name: str | None = None) -> list[str]:
-    """PM types configured for a test area (and project, for ICT fixtures)."""
+    """PM types configured for a test area (and project, for ICT fixtures).
+
+    Keysight / 3070 systems use the Calibration module (6-month cycle), not fixture Monthly PM.
+    """
     family = _family(test_area)
+    if family == "KEYSIGHT":
+        return []
     if not family or not _project_allows_family(family, project_name):
         return []
     return [pm_type for pm_type in PM_TYPES if pm_type in _CHECKLISTS[family]]
@@ -360,7 +365,12 @@ def normalize_pm_cadence_override(value: str | None) -> str | None:
 
 
 def resolve_fixture_pm_types(fixture) -> list[str]:
-    """PM types for a fixture, honoring Super Admin cadence override when set."""
+    """PM types for a fixture, honoring Super Admin cadence override when set.
+
+    Keysight fixtures never get fixture PM types (Calibration covers them).
+    """
+    if is_keysight_test_area(getattr(fixture, "test_area", None)):
+        return []
     override = normalize_pm_cadence_override(getattr(fixture, "pm_cadence_override", None))
     if not override:
         return get_pm_types(getattr(fixture, "test_area", None), getattr(fixture, "project_name", None))

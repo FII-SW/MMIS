@@ -7,7 +7,7 @@
  *   3. The built-in default below
  */
 
-export const DEFAULT_L6_DASHBOARD_URL = "http://10.20.233.72/test-reports/#/";
+export const DEFAULT_L6_DASHBOARD_URL = "https://10.20.233.72/test-reports/";
 
 const ENV_L6_URL = import.meta.env?.VITE_L6_DASHBOARD_URL;
 

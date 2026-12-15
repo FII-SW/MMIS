@@ -2,6 +2,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import Dashboard from "./pages/Dashboard";
 import RequestPage from "./pages/RequestPage";
 import ReturnPage from "./pages/ReturnPage";
@@ -63,6 +65,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* ADMIN + USER (not viewers: these pages change stock) */}
         <Route path="/dashboard/request" element={withLayout(EDITORS, <RequestProjectPage />)} />
         <Route path="/dashboard/request/test-area" element={withLayout(EDITORS, <RequestTestAreaPage />)} />

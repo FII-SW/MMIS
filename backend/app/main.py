@@ -284,6 +284,8 @@ def ensure_super_admin_columns():
         {
             "employee_active": "BOOLEAN NOT NULL DEFAULT TRUE",
             "employee_must_change_password": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "password_reset_token_hash": "VARCHAR(64)",
+            "password_reset_expires_at": "TIMESTAMP WITH TIME ZONE",
         },
     )
     _add_missing_columns(
@@ -300,6 +302,12 @@ def ensure_super_admin_columns():
             text(
                 "CREATE INDEX IF NOT EXISTS ix_fixtures_pm_assigned_employee_id "
                 "ON fixtures (pm_assigned_employee_id)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_employees_password_reset_token_hash "
+                "ON employees (password_reset_token_hash)"
             )
         )
     ensure_employee_access_level_allows_viewer()

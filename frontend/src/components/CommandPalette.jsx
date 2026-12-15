@@ -80,14 +80,6 @@ function buildCommands(role) {
       keywords: "inventory add",
     },
     {
-      id: "stock",
-      group: "Go",
-      label: "Current Stock",
-      hint: "Browse inventory by project — all projects",
-      path: "/dashboard/stock",
-      keywords: "inventory qty parts stock view",
-    },
-    {
       id: "alerts",
       group: "Go",
       label: "Low stock",

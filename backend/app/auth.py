@@ -3,7 +3,10 @@ from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
+from datetime import datetime, timedelta, timezone
+import hashlib
 import logging
+import os
 import re
 import secrets
 from . import crud, models
@@ -14,13 +17,32 @@ from .utils.auth_deps import get_current_user
 from .utils.audit import log_action
 from .utils.notifications import notify
 from .utils.roles import ROLE_LABELS, SUPER_ADMIN, VIEWER, normalize_role
+from .utils.email_service import APP_URL, send_password_reset_email, smtp_configured
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 MIN_PASSWORD_LENGTH = 6
+PASSWORD_RESET_HOURS = 1
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{3,50}$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _hash_reset_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _forgot_no_match() -> dict:
+    """Generic reply when username/email do not match an account."""
+    return {
+        "matched": False,
+        "delivery": "none",
+        "message": (
+            "We could not start a reset with that username and email. "
+            "Check both fields, or ask a Super Admin to set your email / reset your password."
+        ),
+    }
 
 
 class LoginRequest(BaseModel):
@@ -37,6 +59,18 @@ class SignupRequest(BaseModel):
     # Optional / legacy — form no longer collects these; badge is auto-assigned when omitted.
     employee_badge_number: str | None = Field(default=None, max_length=20)
     employee_shift: str | None = Field(default=None, max_length=20)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Username + email must both match (works with or without SMTP)."""
+
+    username: str = Field(min_length=1, max_length=50)
+    email: str = Field(min_length=3, max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
 
 
 def _clean(value: str | None) -> str | None:
@@ -289,6 +323,177 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
     }
 
 
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Start a password reset when username + email both match an active account.
+
+    With SMTP: email a one-time link.
+    Without SMTP (or if send fails): return an on-screen continue path so the person can
+    finish the reset in the browser — friendly for sites that do not run mail.
+    """
+    username = (payload.username or "").strip()
+    email = (payload.email or "").strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="Enter your username")
+    if not email or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+
+    employee = (
+        db.query(models.Employee)
+        .filter(
+            func.lower(models.Employee.employee_username) == username.lower(),
+            models.Employee.employee_active.isnot(False),
+        )
+        .first()
+    )
+    stored_email = (employee.employee_email or "").strip() if employee else ""
+    if not employee or not stored_email or stored_email.lower() != email.lower():
+        return _forgot_no_match()
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = _hash_reset_token(raw_token)
+    now = datetime.now(timezone.utc)
+
+    # Invalidate unused tokens for this person so only the latest request works.
+    db.query(models.PasswordResetToken).filter(
+        models.PasswordResetToken.employee_id == employee.employee_id,
+        models.PasswordResetToken.used_at.is_(None),
+    ).update({models.PasswordResetToken.used_at: now}, synchronize_session=False)
+
+    db.add(
+        models.PasswordResetToken(
+            employee_id=employee.employee_id,
+            token_hash=token_hash,
+            expires_at=now + timedelta(hours=PASSWORD_RESET_HOURS),
+        )
+    )
+    db.commit()
+
+    reset_path = f"/reset-password?token={raw_token}"
+    app_base = (APP_URL or os.getenv("MMIS_APP_URL", "") or "").rstrip("/")
+    if not app_base:
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        if origin.startswith("http://") or origin.startswith("https://"):
+            app_base = origin
+    reset_url = f"{app_base}{reset_path}" if app_base else reset_path
+
+    sent = False
+    if smtp_configured():
+        sent = send_password_reset_email(
+            stored_email,
+            employee.employee_name or employee.employee_username,
+            reset_url if app_base else reset_path,
+        )
+
+    # Tell Super Admins in-app so they can help if the person is stuck.
+    try:
+        for admin in db.query(models.Employee).filter(models.Employee.employee_active.isnot(False)).all():
+            if normalize_role(admin.employee_access_level) != SUPER_ADMIN:
+                continue
+            notify(
+                db,
+                admin.employee_id,
+                "password_reset",
+                "Password reset requested",
+                f"{employee.employee_name} ({employee.employee_username}) started a password reset"
+                + (" — email sent." if sent else " — continuing on screen (no SMTP)."),
+                "/dashboard/super-admin?tab=users",
+            )
+    except Exception:
+        logger.exception("Could not notify Super Admins about password reset for %s", username)
+
+    log_action(
+        db,
+        None,
+        "password_reset_request",
+        "user",
+        employee.employee_id,
+        f"Password reset requested for {employee.employee_username}",
+        {"email": stored_email, "email_sent": bool(sent), "onscreen": not sent},
+    )
+    db.commit()
+
+    if sent:
+        return {
+            "matched": True,
+            "delivery": "email",
+            "message": (
+                "We sent a reset link to your email. Check your inbox and spam folder. "
+                "The link expires in 1 hour."
+            ),
+        }
+
+    # No SMTP (or send failed): let them continue in the browser with the one-time link.
+    return {
+        "matched": True,
+        "delivery": "onscreen",
+        "reset_path": reset_path,
+        "message": (
+            "Email sending is not set up on this server, so you can continue here. "
+            "Your reset link expires in 1 hour and works only once."
+        ),
+    }
+
+
+@router.post("/reset-password")
+def reset_password_with_token(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Set a new password using the one-time token from the email link."""
+    raw = (payload.token or "").strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Reset link is missing or invalid")
+    if len(payload.new_password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Password must be at least {MIN_PASSWORD_LENGTH} characters",
+        )
+
+    token_hash = _hash_reset_token(raw)
+    now = datetime.now(timezone.utc)
+    row = (
+        db.query(models.PasswordResetToken)
+        .filter(models.PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+    if not row or row.used_at is not None:
+        raise HTTPException(status_code=400, detail="This reset link is invalid or already used")
+    expires = row.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires < now:
+        raise HTTPException(status_code=400, detail="This reset link has expired. Request a new one.")
+
+    employee = db.query(models.Employee).filter(models.Employee.employee_id == row.employee_id).first()
+    if not employee or employee.employee_active is False:
+        raise HTTPException(status_code=400, detail="This reset link is invalid or already used")
+
+    try:
+        employee.employee_password = normalize_password_for_storage(payload.new_password)
+    except Exception:
+        logger.exception("Password hashing failed during reset for employee_id=%s", employee.employee_id)
+        raise HTTPException(status_code=500, detail="Could not save the new password. Try again.")
+
+    employee.employee_must_change_password = False
+    row.used_at = now
+    # Burn any other unused tokens for this account.
+    db.query(models.PasswordResetToken).filter(
+        models.PasswordResetToken.employee_id == employee.employee_id,
+        models.PasswordResetToken.used_at.is_(None),
+        models.PasswordResetToken.token_id != row.token_id,
+    ).update({models.PasswordResetToken.used_at: now}, synchronize_session=False)
+
+    log_action(
+        db,
+        None,
+        "password_reset",
+        "user",
+        employee.employee_id,
+        f"Password reset via email link for {employee.employee_username}",
+        {"method": "forgot_password"},
+    )
+    db.commit()
+    return {"message": "Password updated. You can sign in with your new password."}
+
+
 @router.post("/login")
 def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     """Employee login using JSON data (not form-encoded)."""
@@ -325,8 +530,6 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     if must_change:
         claims["pwd_change"] = True
     token = create_access_token(claims)
-
-    return {"access_token": token, "token_type": "bearer", "must_change_password": must_change}
 
 
 @router.get("/me")
