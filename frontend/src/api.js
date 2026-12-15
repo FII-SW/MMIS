@@ -45,6 +45,10 @@ API.interceptors.response.use(
       if (requestUrl.includes("/auth/me")) {
         return Promise.reject(error);
       }
+      // Wrong password on the login form — keep the page as-is; don't treat it as a session expiry.
+      if (requestUrl.includes("/auth/login") || requestUrl.includes("/auth/signup")) {
+        return Promise.reject(error);
+      }
       clearSession();
       if (window.location.pathname !== "/") {
         window.location.href = "/";

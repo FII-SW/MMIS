@@ -531,6 +531,8 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
         claims["pwd_change"] = True
     token = create_access_token(claims)
 
+    return {"access_token": token, "token_type": "bearer", "must_change_password": must_change}
+
 
 @router.get("/me")
 def get_current_session(request: Request, db: Session = Depends(get_db)):
