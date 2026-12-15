@@ -106,7 +106,7 @@ function FixtureCalibrationPanel({ fixture, onOpen }) {
     return (
       <div className="space-y-4">
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          Keysight systems use <span className="font-semibold">Calibration</span> (6-month cycle), not Monthly PM.
+          Calibration is the 6-month cycle for this Keysight system. Monthly PM is still available on its own tab.
         </p>
         <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -154,8 +154,8 @@ function FixtureCalibrationPanel({ fixture, onOpen }) {
   return (
     <div className="space-y-3 py-2">
       <p className="text-sm text-gray-600 dark:text-gray-300">
-        Keysight systems use <span className="font-semibold">Calibration</span>, not Monthly PM. No calibration asset is
-        linked to <span className="font-semibold">{fixture.fixture_name}</span> yet.
+        No calibration asset is linked to <span className="font-semibold">{fixture.fixture_name}</span> yet.
+        Monthly PM can still be recorded on the Monthly PM tab.
       </p>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -169,13 +169,6 @@ function FixtureCalibrationPanel({ fixture, onOpen }) {
             {creating ? "Adding…" : "Add to Calibration"}
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => onOpen?.(null)}
-          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-        >
-          Open Calibration list
-        </button>
       </div>
     </div>
   );
@@ -236,15 +229,16 @@ export default function MaintenanceFixtureDetailPage() {
   const viewOnly = isViewerUser();
   const keysight = isKeysightFixture(fixture);
 
-  const pmTypes = keysight ? [] : pmStatus?.pm_types || [];
+  // Keysight keeps both: Monthly PM (checklist) and Calibration (6-month cycle).
+  const pmTypes = pmStatus?.pm_types || [];
   const tabs = [
     { id: "details", label: "Details" },
-    ...(keysight ? [{ id: "calibration", label: "Calibration" }] : []),
     ...pmTypes.map((type) => ({ id: type, label: pmTypeLabel(type) })),
+    ...(keysight ? [{ id: "calibration", label: "Calibration" }] : []),
     { id: "history", label: `PM History (${pmRecords.length})` },
     { id: "spare-parts", label: `Spare Parts (${spareParts.length})` },
   ];
-  const requestedTab = params.get("tab") || (keysight ? "calibration" : "details");
+  const requestedTab = params.get("tab") || "details";
   const activeTab = tabs.some((t) => t.id === requestedTab) ? requestedTab : "details";
   const nextAction = pmTypes
     .map((type) => ({ type, entry: pmStatus?.status?.[type] }))
@@ -452,11 +446,13 @@ export default function MaintenanceFixtureDetailPage() {
           </div>
         )}
 
-        {keysight ? (
+        {keysight && (
           <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
-            Keysight / 3070 systems use the <button type="button" onClick={() => setActiveTab("calibration")} className="font-semibold underline">Calibration</button> tab (6-month cycle). Monthly PM is not used here.
+            Keysight / 3070: use <button type="button" onClick={() => setActiveTab("monthly")} className="font-semibold underline">Monthly PM</button> for the i3070 checklist, and{" "}
+            <button type="button" onClick={() => setActiveTab("calibration")} className="font-semibold underline">Calibration</button> for the 6-month calibration cycle.
           </p>
-        ) : pmTypes.length > 0 ? (
+        )}
+        {pmTypes.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {pmTypes.map((type) => (
               <PMStatusCard
@@ -469,7 +465,7 @@ export default function MaintenanceFixtureDetailPage() {
           </div>
         ) : (
           <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            PM checklists are configured for FBT (weekly, biweekly), BSI (weekly, biweekly, monthly), and ICT (monthly) fixtures only. Keysight uses Calibration.
+            PM checklists are configured for FBT (weekly, biweekly), BSI (weekly, biweekly, monthly), ICT (monthly), and Keysight (monthly).
           </p>
         )}
 
@@ -505,10 +501,9 @@ export default function MaintenanceFixtureDetailPage() {
               <FixtureCalibrationPanel
                 fixture={fixture}
                 onOpen={(asset) => {
+                  // Stay in the Keysight fixture workflow; open the asset page only when one exists.
                   if (asset?.asset_id) {
                     navigateFrom(navigate, location, `/dashboard/calibration/${asset.asset_id}`);
-                  } else {
-                    navigateFrom(navigate, location, "/dashboard/calibration");
                   }
                 }}
               />

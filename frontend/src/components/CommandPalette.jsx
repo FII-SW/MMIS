@@ -119,14 +119,6 @@ function buildCommands(role) {
       path: "/dashboard/servers",
       keywords: "ip mac line os",
     },
-    {
-      id: "calibration",
-      group: "Go",
-      label: "Calibration",
-      hint: "Keysight calibration records · 6-month cycle",
-      path: "/dashboard/calibration",
-      keywords: "cal certificate keysight vendor",
-    },
     admin && {
       id: "item-families",
       group: "Go",

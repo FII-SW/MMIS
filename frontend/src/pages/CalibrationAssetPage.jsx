@@ -298,7 +298,7 @@ export default function CalibrationAssetPage() {
     }
   };
 
-  const back = () => smartBack(navigate, location, "/dashboard/calibration");
+  const back = () => smartBack(navigate, location, "/dashboard/maintenance");
 
   if (loading) return <PageLoadingState title="Calibration" onBack={back} message="Loading asset…" />;
   if (!asset) {

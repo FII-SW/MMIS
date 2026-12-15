@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import API from "../../api";
 import { apiErrorMessage } from "../../utils/apiError";
 import { fixtureDetailUrl } from "../maintenance/links";
-import { isKeysightFixture } from "../../utils/keysight";
 
 const naturalCompare = (a, b) =>
   String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
@@ -196,12 +195,10 @@ export default function FixturesListTab({
                           Edit
                         </button>
                         <a
-                          href={fixtureDetailUrl(fx, {
-                            tab: isKeysightFixture(fx) ? "calibration" : "details",
-                          })}
+                          href={fixtureDetailUrl(fx, { tab: "details" })}
                           className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
                         >
-                          {isKeysightFixture(fx) ? "Cal" : "PM"}
+                          PM
                         </a>
                       </div>
                     </td>

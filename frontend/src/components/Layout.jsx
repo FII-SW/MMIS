@@ -67,7 +67,7 @@ export default function Layout({ children }) {
       { path: "/dashboard/activity", label: "Activity History" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
-      { path: "/dashboard/calibration", label: "Calibration" },
+      // Calibration lives under Keysight fixtures (Fixture Maintenance), not as a sidebar item.
       // Inventory vs PM kept separate so the sidebar stays simple.
       ...(isAdmin ? [{ path: "/dashboard/fixtures", label: "Fixtures" }] : []),
       {
