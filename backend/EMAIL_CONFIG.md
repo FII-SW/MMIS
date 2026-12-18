@@ -10,11 +10,13 @@ Set the following environment variables to configure email notifications:
 
 ```bash
 # SMTP Server Configuration
-SMTP_SERVER=smtp.gmail.com          # Your SMTP server address
+# Put these in backend/.env. MMIS loads that file on startup.
+# Microsoft 365 is the default host when SMTP_SERVER is omitted.
+SMTP_SERVER=smtp.office365.com      # Your SMTP server address
 SMTP_PORT=587                       # SMTP port (usually 587 for TLS)
-SMTP_USERNAME=your-email@gmail.com  # Your email address
+SMTP_USERNAME=noreply@fii-usa.com   # Mailbox IT allows to send
 SMTP_PASSWORD=your-app-password     # Your email password or app-specific password
-EMAIL_FROM=your-email@gmail.com     # Sender email address (defaults to SMTP_USERNAME)
+EMAIL_FROM=noreply@fii-usa.com      # Sender email address (defaults to SMTP_USERNAME)
 
 # Public web address of the MMIS frontend (used in Forgot password emails)
 MMIS_APP_URL=https://your-mmis-host.example.com

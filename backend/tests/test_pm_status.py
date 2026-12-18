@@ -27,6 +27,15 @@ class TestPMEntry(unittest.TestCase):
         self.assertEqual(entry["state"], "never")
         self.assertIsNone(entry["days_until_due"])
 
+    def test_failed_pm_stays_overdue_until_a_pass(self):
+        failed = _pm_entry("weekly", _latest(1, result="failed"), NOW)
+        self.assertEqual(failed["state"], "overdue")
+        self.assertTrue(failed["failed_open"])
+        self.assertGreaterEqual(failed["days_until_due"], 0)
+        passed = _pm_entry("weekly", _latest(1, result="passed"), NOW)
+        self.assertEqual(passed["state"], "ok")
+        self.assertFalse(passed["failed_open"])
+
     def test_weekly_states(self):
         # done this week -> ok until the end of next week
         self.assertEqual(_pm_entry("weekly", _latest(1), NOW)["state"], "ok")

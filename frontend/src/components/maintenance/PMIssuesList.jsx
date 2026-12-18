@@ -25,8 +25,8 @@ function IssueRow({ issue, showFixture, onResolved }) {
     setSaving(true);
     setError("");
     try {
-      await API.post(`/maintenance/issues/${issue.issue_id}/resolve`, { note });
-      onResolved(issue);
+      const res = await API.post(`/maintenance/issues/${issue.issue_id}/resolve`, { note });
+      onResolved(issue, res.data || {});
     } catch (err) {
       setError(err?.response?.data?.detail || "Could not resolve the issue.");
       setSaving(false);

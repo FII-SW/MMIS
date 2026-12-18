@@ -15,6 +15,7 @@ export default function MaintenanceIssuesTab({ onCountChange }) {
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
@@ -42,7 +43,13 @@ export default function MaintenanceIssuesTab({ onCountChange }) {
     );
   }, [issues, search]);
 
-  const handleResolved = (issue) => {
+  const handleResolved = (issue, info = {}) => {
+    const name = issue.fixture_name || "Fixture";
+    setSaved(
+      info.notified
+        ? `${name}: issue fixed and tracked. Super Admins and the people on this fixture were notified.`
+        : `${name}: issue fixed and tracked.`
+    );
     if (status === "open") {
       setIssues((prev) => prev.filter((i) => i.issue_id !== issue.issue_id));
       onCountChange?.(-1);
@@ -55,8 +62,13 @@ export default function MaintenanceIssuesTab({ onCountChange }) {
   return (
     <div className="space-y-4">
       <div className="rounded-xl border-l-4 border-orange-500 bg-orange-50 p-4 text-sm text-orange-900 dark:bg-orange-900/20 dark:text-orange-200">
-        Every failed PM task becomes an issue here. It stays open until someone marks it fixed or the same task passes in a later PM.
+        A failed task stays in PM history. The issue stays open until someone marks it fixed or a later PM passes that task. Super Admins and the people on the fixture are notified when it opens and when it is fixed.
       </div>
+      {saved && (
+        <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200" role="status">
+          {saved}
+        </p>
+      )}
 
       <div className="flex flex-col gap-2 rounded-xl border bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center">
         <div className="flex gap-2">

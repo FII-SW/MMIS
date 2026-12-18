@@ -33,6 +33,28 @@ export const PROJECT_SCOPED_TEST_AREAS = [KEYSIGHT_TEST_AREA, IC_PROGRAMMING_TES
 export const PROJECT_WIDE_AREAS = ["TOOLS", "Golden_Board"];
 export const usesProjectFixtures = (testArea) => PROJECT_WIDE_AREAS.includes(testArea);
 
+/** Mobo and Agora fixtures share spare parts (FBT, BSI, ICT). */
+const PLATFORM_SUFFIXES = ["Mobo", "Agora"];
+
+/**
+ * Fixture test areas to offer when requesting stock from `testArea`.
+ * FBT_Mobo also lists FBT_Agora (and the reverse), same for BSI and ICT.
+ */
+export function siblingFixtureAreas(testArea) {
+  const area = String(testArea || "").trim();
+  if (!area) return [];
+  const idx = area.lastIndexOf("_");
+  if (idx <= 0) return [area];
+  const stem = area.slice(0, idx);
+  const suffix = area.slice(idx + 1);
+  const matched = PLATFORM_SUFFIXES.find((name) => name.toLowerCase() === suffix.toLowerCase());
+  if (!matched) return [area];
+  const other = PLATFORM_SUFFIXES.find((name) => name.toLowerCase() !== suffix.toLowerCase());
+  return [`${stem}_${suffix}`, `${stem}_${other}`];
+}
+
+export const sharesPlatformFixtures = (testArea) => siblingFixtureAreas(testArea).length > 1;
+
 function normalizeProject(projectName) {
   const name = String(projectName || "").trim();
   if (name === IC_PROGRAMMING_LEGACY_NAME) return IC_PROGRAMMING_PROJECT;

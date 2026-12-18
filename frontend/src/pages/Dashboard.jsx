@@ -31,6 +31,7 @@ export default function Dashboard() {
     dueSoonFixtures: 0,
     topProjects: [],
   });
+  const [ticketAttention, setTicketAttention] = useState({ open: 0, critical: 0, assignedToMe: 0 });
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,11 +55,12 @@ export default function Dashboard() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [inventoryRes, lowStockRes, transactionsRes, remindersRes] = await Promise.all([
+        const [inventoryRes, lowStockRes, transactionsRes, remindersRes, ticketsRes] = await Promise.all([
           API.get("/inventory/"),
           API.get("/alerts/low-stock"),
           API.get("/transactions/all"),
           API.get("/maintenance/reminders").catch(() => ({ data: null })),
+          API.get("/tickets/summary").catch(() => ({ data: null })),
         ]);
 
         const allItems = inventoryRes.data || [];
@@ -93,6 +95,14 @@ export default function Dashboard() {
               .slice(0, 4),
           });
         }
+        const ticketSummary = ticketsRes?.data;
+        if (ticketSummary) {
+          setTicketAttention({
+            open: ticketSummary.open || 0,
+            critical: ticketSummary.critical || 0,
+            assignedToMe: ticketSummary.assigned_to_me || 0,
+          });
+        }
       } catch (err) {
         console.error("Error fetching dashboard data:", err);
       } finally {
@@ -117,6 +127,7 @@ export default function Dashboard() {
   }, [pmAttention]);
 
   const hasPmAttention = pmAttention.overdueFixtures > 0 || pmAttention.dueSoonFixtures > 0;
+  const hasTicketAttention = ticketAttention.open > 0;
 
   const kpis = [
     {
@@ -304,7 +315,7 @@ export default function Dashboard() {
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-800 dark:text-gray-100">Needs attention</h3>
-                  <p className="text-[11px] text-slate-500">Overdue and due-soon PMs</p>
+                  <p className="text-[11px] text-slate-500">Overdue PMs and open tickets</p>
                 </div>
                 <button
                   type="button"
@@ -315,7 +326,7 @@ export default function Dashboard() {
                 </button>
               </div>
 
-              {!hasPmAttention ? (
+              {!hasPmAttention && !hasTicketAttention ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 py-8 dark:border-emerald-900/40 dark:bg-emerald-950/20">
                   <span className="text-2xl" aria-hidden>
                     ✓
@@ -343,6 +354,16 @@ export default function Dashboard() {
                         className="rounded-full bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white shadow hover:bg-amber-600"
                       >
                         {pmAttention.dueSoonFixtures} due soon
+                      </button>
+                    )}
+                    {ticketAttention.open > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/dashboard/tickets")}
+                        className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white shadow hover:bg-blue-700"
+                      >
+                        {ticketAttention.open} open ticket{ticketAttention.open === 1 ? "" : "s"}
+                        {ticketAttention.critical > 0 ? ` · ${ticketAttention.critical} critical` : ""}
                       </button>
                     )}
                   </div>

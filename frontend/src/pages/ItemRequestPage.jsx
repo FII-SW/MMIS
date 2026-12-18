@@ -7,9 +7,10 @@ import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { useNotifications } from "../contexts/NotificationContext";
 import { apiErrorMessage } from "../utils/apiError";
-import { usesProjectFixtures } from "../utils/testAreas";
+import { sharesPlatformFixtures, siblingFixtureAreas, usesProjectFixtures } from "../utils/testAreas";
 import { fixtureLabelForProject, projectRequiresFixture } from "../utils/inventoryRules";
 import { isIcProgrammingProject } from "../utils/icProgramming";
+import { celebrate } from "../utils/celebrate";
 
 export default function ItemRequestPage() {
   const { item_id } = useParams();
@@ -35,6 +36,7 @@ export default function ItemRequestPage() {
   const [showImageModal, setShowImageModal] = useState(false);
   const [fixtureSearch, setFixtureSearch] = useState("");
   const [showFixtureDropdown, setShowFixtureDropdown] = useState(false);
+  const [formError, setFormError] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const { addNotification } = useNotifications();
 
@@ -81,6 +83,9 @@ export default function ItemRequestPage() {
 
   const requiresFixture = projectRequiresFixture(project);
   const projectWideFixtures = usesProjectFixtures(test_area);
+  const platformAreas = siblingFixtureAreas(test_area);
+  const sharedPlatform = sharesPlatformFixtures(test_area);
+  const showFixtureArea = projectWideFixtures || sharedPlatform;
   const equipmentLabel = fixtureLabelForProject(project);
   const isIcProgramming = isIcProgrammingProject(project);
 
@@ -92,9 +97,13 @@ export default function ItemRequestPage() {
     }
     // IC Programming: all machines under the project (no test-area step).
     // TOOLS/Golden_Board: every fixture in the project.
-    const fixtureArea =
-      isIcProgramming || projectWideFixtures ? "" : test_area || "";
-    API.get("/fixtures/filter", { params: { project: project || "", test_area: fixtureArea } })
+    // FBT/BSI/ICT Mobo stock also lists the matching Agora fixtures (and the reverse).
+    const params = { project: project || "" };
+    if (!(isIcProgramming || projectWideFixtures)) {
+      if (platformAreas.length > 1) params.test_areas = platformAreas.join(",");
+      else if (test_area) params.test_area = test_area;
+    }
+    API.get("/fixtures/filter", { params })
       .then((res) => setFixtures(res.data))
       .catch((err) => console.error("Error loading fixtures:", err));
   }, [project, test_area, requiresFixture, projectWideFixtures, isIcProgramming]);
@@ -109,18 +118,19 @@ export default function ItemRequestPage() {
   const submitRequest = async () => {
     // Validation: fixture required only for projects that need it
     if (requiresFixture && !fixture) {
-      alert(isIcProgramming ? "Select a machine" : "Select fixture");
+      setFormError(isIcProgramming ? "Select a machine." : "Select a fixture.");
       return;
     }
     if (!quantity) {
-      alert("Enter quantity");
+      setFormError("Enter a quantity.");
       return;
     }
     const numQuantity = Number(quantity);
     if (!Number.isInteger(numQuantity) || numQuantity < 1) {
-      alert("Quantity must be a whole number of at least 1. You can't request 0 items.");
+      setFormError("Quantity must be a whole number of at least 1.");
       return;
     }
+    setFormError("");
 
     try {
       const token = localStorage.getItem("token");
@@ -146,6 +156,7 @@ export default function ItemRequestPage() {
       } else {
         addNotification(`Request submitted: ${quantity} × ${item?.item_name || "item"} (${project}${test_area ? ` · ${test_area}` : ""}).`);
       }
+      celebrate({ intensity: 0.55 });
       if (fromMaintenance && requestData.fixture_id) {
         navigate(`${maintenanceFixtureUrl(requestData.fixture_id)}&tab=spare-parts`);
       } else {
@@ -153,7 +164,7 @@ export default function ItemRequestPage() {
       }
     } catch (err) {
       console.error(err);
-      alert(apiErrorMessage(err, "Failed to submit request"));
+      setFormError(apiErrorMessage(err, "Failed to submit request"));
       
       // If request failed due to insufficient stock, show alternatives if not already shown
       if (err.response?.status === 400 && !showAlternatives) {
@@ -180,10 +191,10 @@ export default function ItemRequestPage() {
     .filter(
       (fx) =>
         fx.fixture_name.toLowerCase().includes(fixtureQuery) ||
-        (projectWideFixtures && (fx.test_area || "").toLowerCase().includes(fixtureQuery))
-    )
-    .sort((a, b) =>
-      projectWideFixtures
+        (showFixtureArea && (fx.test_area || "").toLowerCase().includes(fixtureQuery))
+      )
+      .sort((a, b) =>
+        showFixtureArea
         ? (a.test_area || "").localeCompare(b.test_area || "") ||
           a.fixture_name.localeCompare(b.fixture_name, undefined, { numeric: true })
         : 0
@@ -361,8 +372,10 @@ export default function ItemRequestPage() {
                   placeholder={
                     isIcProgramming
                       ? "Search & select machine (e.g. AT3-310A2)..."
-                      : projectWideFixtures
-                        ? `Search & select any ${project} fixture (name or test area)...`
+                      : showFixtureArea
+                        ? sharedPlatform
+                          ? "Search Mobo or Agora fixture (name or test area)..."
+                          : `Search & select any ${project} fixture (name or test area)...`
                         : `Search & select ${equipmentLabel.toLowerCase()}...`
                   }
                   value={showFixtureDropdown ? fixtureSearch : selectedFixtureName || fixtureSearch}
@@ -394,7 +407,7 @@ export default function ItemRequestPage() {
                           setShowFixtureDropdown(false);
                         }}
                       >
-                        {projectWideFixtures ? (
+                        {showFixtureArea ? (
                           <span className="flex items-center justify-between gap-2">
                             <span className="truncate">{fx.fixture_name}</span>
                             <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
@@ -435,6 +448,12 @@ export default function ItemRequestPage() {
             placeholder="Remarks (Optional)"
           />
         </div>
+
+        {formError && (
+          <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" role="alert">
+            {formError}
+          </p>
+        )}
 
         {/* BUTTONS */}
         <div className="flex justify-center gap-5 mt-4 pb-2">

@@ -373,14 +373,13 @@ export default function AlertsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-gray-100 dark:border-gray-600 dark:bg-gray-700">
-                    <th className="p-3 text-left text-gray-700 dark:text-gray-300">ID</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Name</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Part Number</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Current Qty</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Min Count</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Project</th>
                     <th className="p-3 text-left text-gray-700 dark:text-gray-300">Test Area</th>
-                    <th className="p-3 text-left text-gray-700 dark:text-gray-300">PR</th>
+                    <th className="min-w-[16rem] p-3 text-left text-gray-700 dark:text-gray-300 sm:min-w-[20rem]">PR</th>
                     {canRaisePr && (
                       <th className="p-3 text-right text-gray-700 dark:text-gray-300">Action</th>
                     )}
@@ -404,7 +403,6 @@ export default function AlertsPage() {
                             : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/20 dark:hover:bg-yellow-900/30"
                         }`}
                       >
-                        <td className="p-3 text-gray-800 dark:text-gray-200">{item.item_id}</td>
                         <td className="p-3 font-medium text-gray-800 dark:text-gray-200">
                           {item.item_name}
                           {item.item_part_number ? (
@@ -431,9 +429,9 @@ export default function AlertsPage() {
                         <td className="p-3 text-gray-800 dark:text-gray-200">
                           {item.test_area || "N/A"}
                         </td>
-                        <td className="p-3">
+                        <td className="min-w-[16rem] p-3 sm:min-w-[20rem]">
                           {pr ? (
-                            <div className="max-w-[14rem]">
+                            <div className="min-w-[15rem]">
                               <span
                                 className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${prStatusClass(
                                   pr.status

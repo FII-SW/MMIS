@@ -3,7 +3,7 @@
 export const FLOW_GROUPS = [
   { id: "stock", label: "Stock", hint: "Request, return, restock, transfer" },
   { id: "fixtures", label: "Fixtures", hint: "PM, edits, overdue, issues" },
-  { id: "lookup", label: "Look up", hint: "Activity, reports, alerts, documents, servers" },
+  { id: "lookup", label: "Look up", hint: "Activity, reports, alerts, documents, servers, tickets" },
 ];
 
 export const USER_FLOWS = [
@@ -39,7 +39,7 @@ export const USER_FLOWS = [
       { title: "Pick the project", detail: "IC Programming, Flying Probe, and Development skip the test area. For IC Programming, pick the programmer machine on the item page." },
       { title: "Pick the test area", detail: "This is where the part will be used, such as FBT_Mobo, BSI_Mobo, ICT, or 3070 (Keysight)." },
       { title: "Search and open the item", detail: "Search by name, part number, or description." },
-      { title: "Choose the fixture, enter the quantity, and submit", detail: "TOOLS and Golden_Board items list every fixture in the project." },
+      { title: "Choose the fixture, enter the quantity, and submit", detail: "TOOLS and Golden_Board items list every fixture in the project. FBT, BSI, and ICT stock lists both Mobo and Agora fixtures." },
     ],
     note: "If this location does not have enough stock, MMIS may take quantity from the same part in another project. Admins can also move stock by hand under Transfer.",
   },
@@ -183,12 +183,12 @@ export const USER_FLOWS = [
     who: "editor",
     whoLabel: "Admins and users",
     path: "/dashboard/maintenance/dashboard?tab=issues",
-    outcome: "The issue is marked fixed. It also closes when that task passes on a later PM.",
+    outcome: "The issue is tracked as Fixed. Super Admins and the people on the fixture are notified. The original PM stays Failed in history.",
     steps: [
       { title: "Open the fixture or PM Dashboard → Issues", detail: "Open issues show in orange on the fixture page." },
       { title: "Read the failed task and the notes", detail: "They come from the PM that failed." },
       { title: "Repair the fixture", detail: "Request a spare part from the fixture page if you need stock from MMIS." },
-      { title: "Click Mark fixed and write what was done", detail: "Example: Replaced SATA interposer on slot 2." },
+      { title: "Click Mark fixed and write what was done", detail: "Example: Replaced the part. Super Admins and the assigned user are notified. The fixture list changes from failed to fixed." },
     ],
   },
   {
@@ -218,9 +218,9 @@ export const USER_FLOWS = [
     path: "/dashboard/maintenance",
     outcome: "A paused fixture is not counted as overdue until PM is resumed.",
     steps: [
-      { title: "Open the fixture under Fixture Maintenance", detail: "Admins see the pause control on the fixture page." },
-      { title: "Pause PM and say why", detail: "Use this when the fixture is offline or waiting on parts." },
-      { title: "Resume PM when it is back in service", detail: "The normal weekly, biweekly, or monthly schedule starts counting again." },
+      { title: "Open the fixture under Fixture Maintenance", detail: "The pause control is on the fixture page. The fixture list also has a Paused filter." },
+      { title: "Pause PM and say why", detail: "Use this when the fixture is offline or waiting on parts. You can pause several checked fixtures together." },
+      { title: "Resume PM when it is back in service", detail: "Tap Paused on the fixture list, then Resume selected or Resume all paused. The weekly, biweekly, or monthly schedule starts counting again." },
     ],
   },
   {
@@ -303,5 +303,23 @@ export const USER_FLOWS = [
       { title: "Download CSV when you need Excel", detail: "Use Browse & download CSV, or Download CSV on a project list. Filter by project and test area first." },
     ],
     note: "Keysight uses test area 3070 for ICT PM, not Servers. Board projects do not show 3070 or IC_Programming on Request/Restock/Maintenance pickers.",
+  },
+  {
+    id: "tickets",
+    group: "lookup",
+    title: "Open and score tickets",
+    summary: "Report a bug or task, assign it, and earn points when it is resolved.",
+    who: "everyone",
+    whoLabel: "Everyone",
+    path: "/dashboard/tickets",
+    outcome: "The ticket is tracked from open to closed. The assignee's KPI points update when it is resolved.",
+    steps: [
+      { title: "Open Tickets", detail: "It is in the left sidebar, or use Open ticket on that page." },
+      { title: "Describe the bug or task", detail: "Pick Bug, Task, Request, PM, Inventory, or Other, and a priority. Add a due date if it has one." },
+      { title: "Assign it", detail: "Users and admins can assign the ticket. The assignee is notified." },
+      { title: "Resolve it", detail: "The assignee writes how it was fixed. Points: Low 5, Medium 10, High 15, Critical 25, plus 5 if it was on time." },
+      { title: "Check KPI and Analysis", detail: "KPI ranks people by points this month. Analysis shows tickets by type, priority, status, and week." },
+    ],
+    note: "Reopening a resolved ticket takes 5 points back. Viewers can open a ticket and comment. They cannot assign it.",
   },
 ];

@@ -21,6 +21,7 @@ function whoTone(who) {
 function groupTone(groupId) {
   if (groupId === "fixtures") return "bg-teal-600";
   if (groupId === "lookup") return "bg-indigo-600";
+  if (groupId === "account") return "bg-slate-700";
   return "bg-blue-600";
 }
 
@@ -89,7 +90,7 @@ export default function HowItWorksPage() {
             Pick a task. Follow the numbered steps. Use Open this page when you are ready to do it.
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {USER_FLOWS.length} guides · Stock, Fixtures, and Look up
+            {USER_FLOWS.length} guides · Stock, Fixtures, Look up, and Account
           </p>
         </div>
 
@@ -98,7 +99,7 @@ export default function HowItWorksPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search, for example restock, overdue, transfer, or report"
+            placeholder="Search, for example Keysight, calibration, PR, family, password, or overdue"
             aria-label="Search flows"
             className="w-full rounded-xl border border-gray-300 bg-white py-3 pl-4 pr-24 text-sm shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
@@ -140,7 +141,7 @@ export default function HowItWorksPage() {
 
         {matches.length === 0 ? (
           <p className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            No guide matches &quot;{query}&quot;. Try restock, fixture, overdue, or report.
+            No guide matches &quot;{query}&quot;. Try Keysight, restock, PR, family, password, or overdue.
           </p>
         ) : (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">

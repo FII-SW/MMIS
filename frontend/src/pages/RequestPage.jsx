@@ -1,7 +1,7 @@
 // src/pages/RequestPage.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import API from "../api";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import RequestTray from "../components/request/RequestTray";
@@ -9,7 +9,9 @@ import { useNotifications } from "../contexts/NotificationContext";
 import { apiErrorMessage } from "../utils/apiError";
 import { fixtureLabelForProject, projectRequiresFixture, projectRequiresTestArea } from "../utils/inventoryRules";
 import { isIcProgrammingProject } from "../utils/icProgramming";
-import { soleTestAreaForProject, usesProjectFixtures } from "../utils/testAreas";
+import { siblingFixtureAreas, soleTestAreaForProject, usesProjectFixtures } from "../utils/testAreas";
+import { requestProjectStep } from "../utils/pagePath";
+import { celebrate } from "../utils/celebrate";
 
 function trayStorageKey(project, testArea) {
   return `mmis:request-tray:${project || ""}|${testArea || ""}`;
@@ -35,6 +37,27 @@ function saveTray(project, testArea, lines) {
   sessionStorage.setItem(key, JSON.stringify(lines));
 }
 
+function CopyPart({ value }) {
+  const [copied, setCopied] = useState(false);
+  if (!value) return <span>Part —</span>;
+  return (
+    <button
+      type="button"
+      title="Copy part number"
+      onClick={(event) => {
+        event.stopPropagation();
+        navigator.clipboard?.writeText(value).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1200);
+        });
+      }}
+      className="rounded px-1 font-medium text-slate-600 underline-offset-2 hover:bg-slate-100 hover:underline dark:text-gray-300 dark:hover:bg-gray-700"
+    >
+      {copied ? "Copied" : `Part ${value}`}
+    </button>
+  );
+}
+
 function getImageUrl(imageUrl) {
   if (!imageUrl) return null;
   if (imageUrl.startsWith("http")) return imageUrl;
@@ -55,6 +78,7 @@ export default function RequestPage() {
   const [trayPulse, setTrayPulse] = useState(false);
   const [justAddedId, setJustAddedId] = useState(null);
   const pulseTimer = useRef(null);
+  const searchRef = useRef(null);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { addNotification } = useNotifications();
@@ -68,6 +92,20 @@ export default function RequestPage() {
   const equipmentLabel = fixtureLabelForProject(project);
   const isIcProgramming = isIcProgrammingProject(project);
   const projectWideFixtures = usesProjectFixtures(test_area);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) {
+        return;
+      }
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     setTray(loadTray(project, test_area));
@@ -92,7 +130,10 @@ export default function RequestPage() {
 
     const encodedProject = encodeURIComponent(project);
     let url = `/inventory/?project=${encodedProject}`;
-    if (test_area) {
+    const stockAreas = siblingFixtureAreas(test_area);
+    if (stockAreas.length > 1) {
+      url += `&test_areas=${encodeURIComponent(stockAreas.join(","))}&include_shared=true`;
+    } else if (test_area) {
       url += `&test_area=${encodeURIComponent(test_area)}`;
     }
 
@@ -112,8 +153,13 @@ export default function RequestPage() {
       setFixtures([]);
       return;
     }
-    const fixtureArea = isIcProgramming || projectWideFixtures ? "" : test_area || "";
-    API.get("/fixtures/filter", { params: { project: project || "", test_area: fixtureArea } })
+    const platformAreas = siblingFixtureAreas(test_area);
+    const params = { project: project || "" };
+    if (!(isIcProgramming || projectWideFixtures)) {
+      if (platformAreas.length > 1) params.test_areas = platformAreas.join(",");
+      else if (test_area) params.test_area = test_area;
+    }
+    API.get("/fixtures/filter", { params })
       .then((res) => setFixtures(res.data || []))
       .catch(() => setFixtures([]));
   }, [project, test_area, requiresFixture, projectWideFixtures, isIcProgramming]);
@@ -265,9 +311,14 @@ export default function RequestPage() {
       if (failures.length) {
         setTrayError(failures.join(" · "));
         // Drop successful lines; keep failures by reloading stock and filtering
-        const res = await API.get(`/inventory/?project=${encodeURIComponent(project)}${
-          test_area ? `&test_area=${encodeURIComponent(test_area)}` : ""
-        }`);
+        const stockAreas = siblingFixtureAreas(test_area);
+        const shared =
+          stockAreas.length > 1
+            ? `&test_areas=${encodeURIComponent(stockAreas.join(","))}&include_shared=true`
+            : test_area
+              ? `&test_area=${encodeURIComponent(test_area)}`
+              : "";
+        const res = await API.get(`/inventory/?project=${encodeURIComponent(project)}${shared}`);
         const fresh = Array.isArray(res.data) ? res.data : [];
         setItems(fresh);
         const failedNames = new Set(
@@ -285,6 +336,7 @@ export default function RequestPage() {
         );
       } else {
         clearTray();
+        celebrate({ intensity: 0.55 });
         if (fromMaintenance && presetFixtureId) {
           const query = new URLSearchParams();
           if (project) query.set("project", project);
@@ -304,8 +356,10 @@ export default function RequestPage() {
 
   const renderItemRow = (item) => {
     const available = Number(item.item_current_quantity) || 0;
+    const minCount = Number(item.item_min_count) || 0;
     const inTray = trayQtyById.get(item.item_id) || 0;
     const oos = available < 1;
+    const low = !oos && minCount > 0 && available <= minCount;
     const justAdded = justAddedId === item.item_id;
 
     return (
@@ -319,10 +373,14 @@ export default function RequestPage() {
               : ""
         }`}
       >
-        <button
-          type="button"
+        <div
+          role="link"
+          tabIndex={0}
           onClick={() => handleSelect(item)}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left hover:bg-blue-50/70 dark:hover:bg-gray-600/50"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") handleSelect(item);
+          }}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left hover:bg-blue-50/70 dark:hover:bg-gray-600/50"
           title="Open full request form"
         >
           {getImageUrl(item.item_image_url) ? (
@@ -348,10 +406,28 @@ export default function RequestPage() {
                 </span>
               )}
             </div>
-            <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              Stock <strong className={oos ? "text-red-600" : "text-gray-800 dark:text-gray-200"}>{available}</strong>
-              {item.item_unit ? ` ${item.item_unit}` : ""}
-              {" · "}Part {item.item_part_number || "—"}
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+              <span>
+                Stock <strong className={oos ? "text-red-600" : "text-gray-800 dark:text-gray-200"}>{available}</strong>
+                {item.item_unit ? ` ${item.item_unit}` : ""}
+              </span>
+              {oos && (
+                <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                  Out
+                </span>
+              )}
+              {low && (
+                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                  Low
+                </span>
+              )}
+              <span aria-hidden="true">·</span>
+              <CopyPart value={item.item_part_number} />
+              {item.test_area && item.test_area !== test_area && (
+                <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+                  Stock in {item.test_area}
+                </span>
+              )}
               {item.item_family && (
                 <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
                   {item.item_family}
@@ -359,7 +435,7 @@ export default function RequestPage() {
               )}
             </div>
           </div>
-        </button>
+        </div>
 
         <div className="flex flex-shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           {inTray > 0 ? (
@@ -427,17 +503,27 @@ export default function RequestPage() {
       <PageHeaderWithBack title="Search Inventory" onBack={handleBack} />
 
       <p className="mt-4 px-4 text-center text-lg font-semibold text-gray-700 dark:text-gray-300">
-        Project: <span className="text-blue-600 dark:text-blue-400">{project}</span>
+        <Link to="/dashboard/request" className="text-blue-600 hover:underline dark:text-blue-400">
+          Request
+        </Link>
+        {project && (
+          <>
+            {" / "}
+            <Link to={requestProjectStep(project)} className="text-blue-600 hover:underline dark:text-blue-400">
+              {project}
+            </Link>
+          </>
+        )}
         {test_area && (
           <>
-            {" "}
-            — Test Area: <span className="text-blue-600 dark:text-blue-400">{test_area}</span>
+            {" / "}
+            <span className="text-slate-900 dark:text-white">{test_area}</span>
           </>
         )}
       </p>
       <p className="mt-1 px-4 text-center text-xs text-slate-500 dark:text-gray-400">
-        Tap <strong>Add</strong> to put items in the tray. Adjust qty on the row, then Submit.
-        Tap the item name for the full form.
+        Tap a blue step to jump back. Press <kbd className="rounded border border-slate-300 bg-white px-1 font-sans dark:border-gray-600 dark:bg-gray-800">/</kbd> to search.
+        Tap <strong>Add</strong> for the tray, or the name for the full form. Tap a part number to copy it.
       </p>
 
       <div
@@ -450,6 +536,8 @@ export default function RequestPage() {
           className="w-full rounded-lg border-2 border-gray-300 bg-white p-3 shadow-sm transition-all dark:border-gray-600 dark:bg-gray-700 dark:text-white"
           placeholder="Search name, part number or family"
           aria-label="Search box"
+          ref={searchRef}
+          autoFocus
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="off"

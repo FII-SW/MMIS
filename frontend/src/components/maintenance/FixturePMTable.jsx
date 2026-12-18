@@ -73,8 +73,11 @@ function PMCell({ entry, type, onRecord }) {
       <span className="text-[11px] text-gray-500 dark:text-gray-400">
         {entry.last_performed_at ? `Last ${formatDate(entry.last_performed_at)}` : "Not recorded yet"}
         {entry.covered_by && ` · via ${pmTypeLabel(entry.covered_by)}`}
-        {entry.last_result === "failed" && (
+        {entry.last_result === "failed" && !entry.issue_fixed && (
           <span className="ml-1 font-semibold text-rose-700 dark:text-rose-300">· failed</span>
+        )}
+        {entry.issue_fixed && (
+          <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-300">· fixed</span>
         )}
       </span>
     </button>

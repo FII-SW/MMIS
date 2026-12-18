@@ -104,6 +104,14 @@ function buildCommands(role) {
       keywords: "log transactions",
     },
     {
+      id: "tickets",
+      group: "Go",
+      label: "Tickets",
+      hint: "Bugs, assignment, KPI points",
+      path: "/dashboard/tickets",
+      keywords: "bug ticket kpi points assign",
+    },
+    {
       id: "docs",
       group: "Go",
       label: "Documents",

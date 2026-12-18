@@ -10,8 +10,28 @@ from typing import List
 from datetime import datetime
 from html import escape
 
-# Email configuration from environment variables
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+def _load_backend_env() -> None:
+    """Read backend/.env into the process so SMTP settings apply without a manual export."""
+    env_path = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+    if not os.path.isfile(env_path):
+        return
+    with open(env_path, encoding="utf-8") as handle:
+        for line in handle:
+            text = line.strip()
+            if not text or text.startswith("#") or "=" not in text:
+                continue
+            key, value = text.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
+_load_backend_env()
+
+# Email configuration from environment variables.
+# Microsoft 365 is the default host; username and password still have to be set.
+SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.office365.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")

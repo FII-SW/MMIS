@@ -48,6 +48,7 @@ import ServersProjectPage from "./pages/ServersProjectPage";
 import ServersTestAreaPage from "./pages/ServersTestAreaPage";
 import ServersListPage from "./pages/ServersListPage";
 import ServersInventoryPage from "./pages/ServersInventoryPage";
+import TicketsPage from "./pages/TicketsPage";
 import Layout from "./components/Layout";
 
 const EDITORS = ["admin", "user"];
@@ -89,6 +90,7 @@ export default function App() {
         <Route path="/dashboard/reports/spending" element={withLayout(EVERYONE, <SpendingReportPage />)} />
         <Route path="/dashboard/reports/preventive-maintenance" element={withLayout(EVERYONE, <PMReportPage />)} />
         <Route path="/dashboard/activity" element={withLayout(EVERYONE, <ActivityPage />)} />
+        <Route path="/dashboard/tickets" element={withLayout(EVERYONE, <TicketsPage />)} />
         <Route path="/dashboard/documents" element={withLayout(EVERYONE, <DocumentsPage />)} />
         <Route path="/dashboard/servers" element={withLayout(EVERYONE, <ServersProjectPage />)} />
         <Route path="/dashboard/servers/inventory" element={withLayout(EVERYONE, <ServersInventoryPage />)} />

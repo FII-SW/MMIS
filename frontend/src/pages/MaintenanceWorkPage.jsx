@@ -30,7 +30,11 @@ import {
   sequenceSearchToken,
 } from "../utils/fixtureSequence";
 import { LIFECYCLE_OPTIONS } from "../utils/fixtureLifecycle";
-import { PRODUCTION_LINE_FILTERS, productionLineMatchesFilter } from "../utils/productionLines";
+import {
+  STANDARD_PRODUCTION_LINES,
+  distinctProductionLines,
+  productionLineMatchesFilter,
+} from "../utils/productionLines";
 import { apiErrorMessage } from "../utils/apiError";
 import { navigateFrom } from "../utils/navigation";
 
@@ -122,8 +126,7 @@ export default function MaintenanceWorkPage() {
   const testArea = params.get("test_area");
   const allMode = !project && params.get("all") === "1";
   const rawStatus = params.get("status") || "all";
-  // PM paused is no longer a filter tile — use On Hold lifecycle instead.
-  const stateFilter = rawStatus === "paused" ? "all" : rawStatus;
+  const stateFilter = rawStatus;
 
   const [fixtures, setFixtures] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -163,13 +166,6 @@ export default function MaintenanceWorkPage() {
     }
   };
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (params.get("status") !== "paused") return;
-    const next = new URLSearchParams(params);
-    next.delete("status");
-    setParams(next, { replace: true });
-  }, [params, setParams]);
 
   useEffect(() => {
     if (!project && !allMode) {
@@ -219,6 +215,19 @@ export default function MaintenanceWorkPage() {
     });
     return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }, [fixtures]);
+
+  const lineOptions = useMemo(
+    () =>
+      distinctProductionLines([
+        ...STANDARD_PRODUCTION_LINES,
+        ...fixtures.map((fx) => fx.production_line),
+      ]),
+    [fixtures]
+  );
+  const hasUnassignedLine = useMemo(
+    () => fixtures.some((fx) => !String(fx.production_line || "").trim()),
+    [fixtures]
+  );
 
   const visibleFixtures = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -304,11 +313,23 @@ export default function MaintenanceWorkPage() {
     });
   };
 
-  const bulkSetPause = async (paused, reason = null) => {
+  const isPausedFixture = (fx) => Boolean(fx.pm_paused || fx.pm?.state === "paused");
+
+  const pausedVisible = useMemo(
+    () => visibleFixtures.filter((fx) => fx.pm_paused || fx.pm?.state === "paused"),
+    [visibleFixtures]
+  );
+
+  const selectAllPaused = () => {
+    setSelectedIds(new Set(pausedVisible.map((fx) => fx.fixture_id)));
+  };
+
+  const bulkSetPause = async (paused, reason = null, explicitIds = null) => {
+    const idSet = explicitIds ? new Set(explicitIds) : selectedIds;
     const ids = fixtures
       .filter((fx) => {
-        if (!selectedIds.has(fx.fixture_id)) return false;
-        const isPaused = Boolean(fx.pm_paused || fx.pm?.state === "paused");
+        if (!idSet.has(fx.fixture_id)) return false;
+        const isPaused = isPausedFixture(fx);
         return paused ? !isPaused : isPaused;
       })
       .map((fx) => fx.fixture_id);
@@ -436,7 +457,7 @@ export default function MaintenanceWorkPage() {
             {PM_FILTER_STATES.filter((state) => summary[state] > 0).map((state) => (
               <StatusPill
                 key={state}
-                label={PM_STATE_META[state].label}
+                label={state === "paused" ? "Paused" : PM_STATE_META[state].label}
                 value={summary[state]}
                 meta={PM_STATE_META[state]}
                 active={stateFilter === state}
@@ -486,17 +507,20 @@ export default function MaintenanceWorkPage() {
                   ))}
                 </select>
                 <select
-                  value={PRODUCTION_LINE_FILTERS.includes(lineFilter) ? lineFilter : "all"}
+                  value={
+                    lineFilter === "none" || lineOptions.includes(lineFilter) ? lineFilter : "all"
+                  }
                   onChange={(e) => setLineFilter(e.target.value)}
                   aria-label="Filter by production line"
                   className="rounded-lg border border-gray-300 bg-white p-2.5 text-sm shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
                 >
                   <option value="all">All lines</option>
-                  {PRODUCTION_LINE_FILTERS.map((line) => (
+                  {lineOptions.map((line) => (
                     <option key={line} value={line}>
                       {line}
                     </option>
                   ))}
+                  {hasUnassignedLine && <option value="none">No line</option>}
                 </select>
                 {categoryOptions.length > 0 && (
                   <select
@@ -547,10 +571,10 @@ export default function MaintenanceWorkPage() {
                 {visibleFixtures.length === fixtures.length
                   ? `${fixtures.length} fixtures`
                   : `${visibleFixtures.length} of ${fixtures.length} fixtures match`}
-                {stateFilter !== "all" && ` · ${PM_STATE_META[stateFilter]?.label || stateFilter}`}
+                {stateFilter !== "all" && ` · ${stateFilter === "paused" ? "Paused" : PM_STATE_META[stateFilter]?.label || stateFilter}`}
                 {lifecycleFilter !== "all" &&
                   ` · ${LIFECYCLE_OPTIONS.find((o) => o.value === lifecycleFilter)?.label || lifecycleFilter}`}
-                {PRODUCTION_LINE_FILTERS.includes(lineFilter) && ` · ${lineFilter}`}
+                {lineFilter !== "all" && ` · ${lineFilter === "none" ? "No line" : lineFilter}`}
                 {categoryFilter !== "all" && ` · ${categoryFilter}`}
               </span>
               <span className="flex items-center gap-3">
@@ -673,7 +697,7 @@ export default function MaintenanceWorkPage() {
                       Bulk pause / resume PM
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      Check fixtures in the list, then pause or resume PM together. Prefer On Hold for fixtures that should leave the PM queue.
+                      Tap Paused to list fixtures whose PM is stopped. Check them, or resume every paused fixture in the current list together.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -684,6 +708,16 @@ export default function MaintenanceWorkPage() {
                         className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300"
                       >
                         Clear selection ({selectedIds.size})
+                      </button>
+                    )}
+                    {pausedVisible.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={pauseBusy}
+                        onClick={selectAllPaused}
+                        className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-blue-700 dark:bg-gray-800 dark:text-blue-200"
+                      >
+                        Select all paused ({pausedVisible.length})
                       </button>
                     )}
                     <button
@@ -704,6 +738,30 @@ export default function MaintenanceWorkPage() {
                     >
                       {pauseBusy ? "Working…" : `▶ Resume selected${selectedPausedCount ? ` (${selectedPausedCount})` : ""}`}
                     </button>
+                    {stateFilter === "paused" && pausedVisible.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={pauseBusy}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Resume PM on all ${pausedVisible.length} paused fixture${
+                                pausedVisible.length === 1 ? "" : "s"
+                              } in this list? Their PM clocks will restart.`
+                            )
+                          ) {
+                            bulkSetPause(
+                              false,
+                              null,
+                              pausedVisible.map((fx) => fx.fixture_id)
+                            );
+                          }
+                        }}
+                        className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {pauseBusy ? "Working…" : `▶ Resume all paused (${pausedVisible.length})`}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={pauseBusy || selectedActiveCount === 0}

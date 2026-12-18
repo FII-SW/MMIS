@@ -38,6 +38,7 @@ from .maintenance import (
     assignee_names,
     clean_detail,
     pm_baseline,
+    notify_pm_issue,
 )
 
 # Quarterly PMs roll ~3 months from the last performed date.
@@ -599,8 +600,30 @@ def resolve_issue(issue_id: int, payload: IssueResolve, request: Request, db: Se
     issue.resolved_at = datetime.now(timezone.utc)
     issue.resolved_by_employee_id = employee_id
     issue.resolution_note = note
+
+    record = db.query(models.FixturePMRecord).filter(models.FixturePMRecord.pm_id == issue.pm_id).first()
+    fixture = db.query(models.Fixture).filter(models.Fixture.fixture_id == issue.fixture_id).first()
+    finder_id = record.performed_by_employee_id if record else None
+    name = fixture.fixture_name if fixture else _fixture_name(db, issue.fixture_id)
+    notified = notify_pm_issue(
+        db,
+        fixture,
+        employee_id,
+        "PM issue fixed",
+        f"{name}: “{issue.task}” was marked fixed. {note} The original PM stays Failed in history.",
+        kind="pm_fixed",
+        also=[finder_id] if finder_id else None,
+    )
+    log_action(
+        db, user, "resolve", "pm_issue", issue.issue_id,
+        f"Marked {issue.task} fixed on {name}: {note}",
+    )
     db.commit()
-    return {"message": "Issue resolved", "issue_id": issue_id}
+    return {
+        "message": "Issue resolved",
+        "issue_id": issue_id,
+        "notified": notified,
+    }
 
 
 # ---------------- Void / edit PM records (audit trail) ----------------

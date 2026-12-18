@@ -70,6 +70,16 @@ const ACTIONS = [
     roles: ["admin", "user", "viewer"],
   },
   {
+    id: "tickets",
+    label: "Tickets",
+    description: "Bugs, tasks, and KPI points",
+    path: "/dashboard/tickets",
+    icon: "🎫",
+    tone: "indigo",
+    roles: ["admin", "user", "viewer"],
+    badgeKey: "openTicketCount",
+  },
+  {
     id: "restock",
     label: "Restock",
     description: "Add or update stock",
@@ -107,18 +117,22 @@ export default function DashboardQuickActions({ lowStockCount = 0 }) {
   const role = isAdmin ? "admin" : isViewerUser() ? "viewer" : "user";
 
   const [overduePmCount, setOverduePmCount] = useState(0);
+  const [openTicketCount, setOpenTicketCount] = useState(0);
 
   useEffect(() => {
     API.get("/maintenance/reminders")
       .then((res) => setOverduePmCount(res.data?.overdue || 0))
       .catch(() => setOverduePmCount(0));
+    API.get("/tickets/summary")
+      .then((res) => setOpenTicketCount(res.data?.open || 0))
+      .catch(() => setOpenTicketCount(0));
   }, []);
 
   const actions = useMemo(
     () => ACTIONS.filter((action) => action.roles.includes(role)),
     [role]
   );
-  const badgeCounts = { lowStockCount, overduePmCount };
+  const badgeCounts = { lowStockCount, overduePmCount, openTicketCount };
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">

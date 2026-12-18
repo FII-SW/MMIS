@@ -47,10 +47,30 @@ def _safe_path_under(base: Path, relative_url: str) -> Optional[Path]:
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 
 
+_PLATFORM_SUFFIXES = ("Mobo", "Agora")
+
+
+def shared_test_areas(test_area: str | None) -> list[str]:
+    """FBT_Mobo also includes FBT_Agora (and the reverse). Same for BSI and ICT."""
+    area = (test_area or "").strip()
+    if not area:
+        return []
+    stem, sep, suffix = area.rpartition("_")
+    if not sep:
+        return [area]
+    matched = next((name for name in _PLATFORM_SUFFIXES if name.lower() == suffix.lower()), None)
+    if not matched:
+        return [area]
+    other = next(name for name in _PLATFORM_SUFFIXES if name.lower() != suffix.lower())
+    return [f"{stem}_{suffix}", f"{stem}_{other}"]
+
+
 @router.get("/", response_model=list[schemas.InventoryOut])
 def get_inventory(
     project: str | None = None,
     test_area: str | None = None,
+    test_areas: str | None = None,
+    include_shared: bool = False,
     family: str | None = None,
     db: Session = Depends(get_db)
 ):
@@ -59,8 +79,13 @@ def get_inventory(
     if project:
         query = query.filter(models.Inventory.project_name == project)
 
-    if test_area:
-        query = query.filter(models.Inventory.test_area == test_area)
+    areas = [part.strip() for part in (test_areas or "").split(",") if part.strip()]
+    if not areas and test_area:
+        areas = shared_test_areas(test_area) if include_shared else [test_area.strip()]
+    if len(areas) == 1:
+        query = query.filter(models.Inventory.test_area == areas[0])
+    elif len(areas) > 1:
+        query = query.filter(models.Inventory.test_area.in_(areas))
 
     if family:
         query = query.filter(models.Inventory.item_family == family.strip())

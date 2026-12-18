@@ -14,6 +14,11 @@ const NOTIFICATION_ICONS = {
   pm_unassignment: "↩️",
   pm_weekly: "🗓️",
   pm_overdue: "⏰",
+  pm_issue: "🟠",
+  pm_fixed: "✅",
+  ticket_assigned: "🎫",
+  ticket_updated: "🎫",
+  ticket_comment: "💬",
   announcement: "📣",
   signup: "👤",
 };
@@ -21,6 +26,11 @@ const LINK_LABELS = {
   pm_assignment: "View my PMs →",
   pm_weekly: "View my PMs →",
   pm_overdue: "View overdue →",
+  pm_issue: "Open issues →",
+  pm_fixed: "Open issues →",
+  ticket_assigned: "Open ticket →",
+  ticket_updated: "Open ticket →",
+  ticket_comment: "Open ticket →",
   signup: "Open Users →",
 };
 

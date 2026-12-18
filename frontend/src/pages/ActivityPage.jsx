@@ -8,6 +8,7 @@ import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { getProjects } from "../utils/projects";
 import { DEFAULT_TEST_AREAS } from "../utils/testAreas";
 import { formatDateTimeCentral } from "../utils/datetime";
+import { LiveOpsClock } from "../components/DashboardMissionControl";
 
 export default function ActivityPage() {
   const TRANSACTIONS_PER_PAGE = 20;
@@ -182,6 +183,12 @@ export default function ActivityPage() {
       <PageHeaderWithBack title="Recent Activity History" onBack={() => smartBack(navigate, location)} />
 
       <div className="mx-auto w-full max-w-[min(100%,1600px)] px-4 sm:px-6 lg:px-8">
+        <div className="mb-4 overflow-hidden rounded-xl border border-blue-500/20 bg-slate-950 px-4 py-3 text-white shadow">
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-300/90">
+            MMIS · Floor ops
+          </p>
+          <LiveOpsClock />
+        </div>
         {loadError && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-700/30 dark:bg-red-900/20 dark:text-red-300">
             {loadError}

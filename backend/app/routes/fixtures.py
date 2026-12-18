@@ -1,5 +1,5 @@
 # backend/app/routes/fixtures.py
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from ..database import get_db
@@ -41,13 +41,18 @@ def list_fixtures(db: Session = Depends(get_db)):
 def filter_fixtures(
     project: str | None = None,
     test_area: str | None = None,
-    db: Session = Depends(get_db)
+    test_areas: str | None = Query(
+        None,
+        description="Comma-separated test areas (e.g. FBT_Mobo,FBT_Agora) for shared spare parts.",
+    ),
+    db: Session = Depends(get_db),
 ):
     """
     Filter fixtures by project and/or test area.
     Example:
         /fixtures/filter?project=Athena
-        /fixtures/filter?project=Athena&test_area=FBT
+        /fixtures/filter?project=Athena&test_area=FBT_Mobo
+        /fixtures/filter?project=Athena&test_areas=FBT_Mobo,FBT_Agora
     """
     query = db.query(models.Fixture)
 
@@ -63,10 +68,15 @@ def filter_fixtures(
                 models.Fixture.project_name == normalize_project_name(project)
             )
 
-    if test_area:
-        query = query.filter(models.Fixture.test_area == test_area)
+    areas = [part.strip() for part in (test_areas or "").split(",") if part.strip()]
+    if not areas and test_area:
+        areas = [test_area.strip()]
+    if len(areas) == 1:
+        query = query.filter(models.Fixture.test_area == areas[0])
+    elif len(areas) > 1:
+        query = query.filter(models.Fixture.test_area.in_(areas))
 
-    return query.order_by(models.Fixture.fixture_name).all()
+    return query.order_by(models.Fixture.test_area, models.Fixture.fixture_name).all()
 
 
 @router.get("/descriptor-options")

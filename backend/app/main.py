@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import ProgrammingError
 from .database import Base, engine
-from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers, purchase_requisitions, calibration, app_config
+from .routes import admin, checklist_admin, notifications, employees, inventory, transactions, reports, alerts, activity, fixtures, documents, maintenance, pm_workflow, pm_dashboard, pm_report, servers, purchase_requisitions, calibration, app_config, tickets
 from . import models_calibration  # noqa: F401  (registers calibration tables for create_all)
 from . import auth
 from .utils.scheduler import start_scheduler, stop_scheduler
@@ -514,6 +514,7 @@ app.include_router(checklist_admin.router)
 app.include_router(notifications.router)
 app.include_router(servers.router)
 app.include_router(purchase_requisitions.router)
+app.include_router(tickets.router)
 app.include_router(calibration.router)
 app.include_router(app_config.router)
 

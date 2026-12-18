@@ -41,6 +41,8 @@ from ..utils.fixture_lifecycle import (
 )
 from ..utils.pm_schedule import PLANT_TZ, pm_due_at
 from ..utils.remarks import clean_remarks
+from ..utils.notifications import notify
+from ..utils.roles import is_super_admin
 
 router = APIRouter(prefix="/maintenance", tags=["Maintenance"])
 
@@ -375,6 +377,10 @@ def _pm_entry(
     next_due = pm_due_at(pm_type, last, baseline)
     state, days = _due_state(pm_type, next_due, now)
     record_type = getattr(record, "pm_type", pm_type)
+    failed = (getattr(record, "overall_result", None) or "").lower() == "failed"
+    # A failed PM does not clear the clock. The fixture stays overdue until a later PM passes.
+    if failed:
+        state = "overdue"
     entry.update(
         {
             "last_performed_at": last,
@@ -384,6 +390,7 @@ def _pm_entry(
             "next_due_at": next_due,
             "days_until_due": days,
             "state": state,
+            "failed_open": failed,
         }
     )
     return entry
@@ -511,6 +518,7 @@ def get_pm_overview(
             summary[pm["state"]] += 1
         items.append({**_serialize_fixture(fixture, assignees), "pm": pm})
 
+    _mark_fixed_issues(db, items)
     summary["total"] = len(fixtures)
     summary["pm_applicable"] = sum(1 for item in items if item["pm"]["state"])
     return {
@@ -544,6 +552,8 @@ def get_my_pm_fixtures(request: Request, db: Session = Depends(get_db)):
         if pm["state"]:
             summary[pm["state"]] += 1
         items.append({**_serialize_fixture(fixture, assignees), "pm": pm})
+
+    _mark_fixed_issues(db, items)
 
     def urgency(item):
         days = item["pm"]["days_until_due"]
@@ -1071,6 +1081,65 @@ def create_pm_record(
     }
 
 
+ISSUES_LINK = "/dashboard/maintenance/dashboard?tab=issues"
+
+
+def _mark_fixed_issues(db: Session, items: list) -> None:
+    """A failed PM stays failed in history. Once its issues are fixed, the list says Fixed."""
+    fixture_ids = [item.get("fixture_id") for item in items if item.get("fixture_id")]
+    if not fixture_ids:
+        return
+    open_keys = set(
+        db.query(models.PMIssue.fixture_id, models.PMIssue.pm_type)
+        .filter(
+            models.PMIssue.fixture_id.in_(fixture_ids),
+            models.PMIssue.status == "open",
+        )
+        .all()
+    )
+    for item in items:
+        status = (item.get("pm") or {}).get("status") or {}
+        fixture_id = item.get("fixture_id")
+        for pm_type, entry in status.items():
+            if entry.get("last_result") == "failed" and (fixture_id, pm_type) not in open_keys:
+                entry["issue_fixed"] = True
+
+
+def _issue_actor_name(db: Session, actor_id: int | None) -> str:
+    if not actor_id:
+        return "Someone"
+    actor = db.query(models.Employee).filter(models.Employee.employee_id == actor_id).first()
+    return actor.employee_name if actor and actor.employee_name else "Someone"
+
+
+def notify_pm_issue(
+    db: Session,
+    fixture,
+    actor_id: int | None,
+    title: str,
+    message: str,
+    kind: str = "pm_issue",
+    also: list[int] | None = None,
+) -> int:
+    """Notify Super Admins, the assigned user, and anyone else involved. Skips whoever just did it."""
+    recipients = set(also or [])
+    if fixture and fixture.pm_assigned_employee_id:
+        recipients.add(fixture.pm_assigned_employee_id)
+    admins = (
+        db.query(models.Employee.employee_id, models.Employee.employee_access_level)
+        .filter(models.Employee.employee_active.is_(True))
+        .all()
+    )
+    for employee_id, role in admins:
+        if is_super_admin(role):
+            recipients.add(employee_id)
+    recipients.discard(None)
+    recipients.discard(actor_id)
+    for employee_id in recipients:
+        notify(db, employee_id, kind, title, message, ISSUES_LINK)
+    return len(recipients)
+
+
 def _sync_issues(db: Session, record, performed: list[dict], employee_id: int | None, label: str):
     """Open an issue per failed task; close open issues for tasks that passed this time."""
     passed_ids = [item["item_id"] for item in performed if item["result"] == "passed"]
@@ -1090,7 +1159,29 @@ def _sync_issues(db: Session, record, performed: list[dict], employee_id: int | 
             issue.resolved_at = now
             issue.resolved_by_employee_id = employee_id
             issue.resolution_note = f"Passed in {label} (PM #{record.pm_id})"
+        if open_issues:
+            fixture = db.query(models.Fixture).filter(models.Fixture.fixture_id == record.fixture_id).first()
+            finder_ids = [
+                row[0]
+                for row in db.query(models.FixturePMRecord.performed_by_employee_id)
+                .filter(models.FixturePMRecord.pm_id.in_({issue.pm_id for issue in open_issues}))
+                .all()
+                if row[0]
+            ]
+            tasks = "; ".join(issue.task for issue in open_issues[:4])
+            actor = _issue_actor_name(db, employee_id)
+            name = fixture.fixture_name if fixture else "the fixture"
+            notify_pm_issue(
+                db,
+                fixture,
+                employee_id,
+                "PM issue fixed",
+                f"{actor} passed {tasks} on {name} in {label}. The issue is fixed. The original PM stays in history.",
+                kind="pm_fixed",
+                also=finder_ids,
+            )
 
+    opened = []
     for item in performed:
         if item["result"] != "failed":
             continue
@@ -1105,15 +1196,28 @@ def _sync_issues(db: Session, record, performed: list[dict], employee_id: int | 
         )
         if already_open:
             continue
-        db.add(
-            models.PMIssue(
-                pm_id=record.pm_id,
-                fixture_id=record.fixture_id,
-                pm_type=record.pm_type,
-                item_id=item["item_id"],
-                task=item["task"],
-                status="open",
-            )
+        issue = models.PMIssue(
+            pm_id=record.pm_id,
+            fixture_id=record.fixture_id,
+            pm_type=record.pm_type,
+            item_id=item["item_id"],
+            task=item["task"],
+            status="open",
+        )
+        db.add(issue)
+        opened.append(issue)
+    if opened:
+        fixture = db.query(models.Fixture).filter(models.Fixture.fixture_id == record.fixture_id).first()
+        actor = _issue_actor_name(db, employee_id)
+        name = fixture.fixture_name if fixture else "the fixture"
+        tasks = "; ".join(issue.task for issue in opened[:4])
+        notify_pm_issue(
+            db,
+            fixture,
+            employee_id,
+            "PM issue opened",
+            f"{actor} failed {tasks} on {name} during {label}. It stays open until someone marks it fixed or a later PM passes it.",
+            kind="pm_issue",
         )
 
 

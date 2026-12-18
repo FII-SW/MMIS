@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Header from "./Header";
+import PagePath from "./PagePath";
 import HelpAssistant from "./HelpAssistant";
 import CommandPalette from "./CommandPalette";
 import UpdateBanner from "./UpdateBanner";
@@ -65,6 +66,7 @@ export default function Layout({ children }) {
       { path: "/dashboard/alerts", label: "Low Stock" },
       { path: "/dashboard/reports", label: "Reports" },
       { path: "/dashboard/activity", label: "Activity History" },
+      { path: "/dashboard/tickets", label: "Tickets" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
       // Calibration lives under Keysight fixtures (Fixture Maintenance), not as a sidebar item.
@@ -220,6 +222,7 @@ export default function Layout({ children }) {
         <div className="min-w-0 flex-1 flex flex-col">
         {/* Top bar: show MMIS link when sidebar is hidden so users can reach the dashboard */}
         <Header showMMIS={false} brandLogo={hideSidebar} />
+        <PagePath />
 
         {/* Page Body — flex-1 + min-h-0 so this column scrolls on short viewports (laptop); sticky bars work reliably */}
           <main className="min-h-0 flex-1 overflow-y-auto bg-transparent p-4 transition-colors">

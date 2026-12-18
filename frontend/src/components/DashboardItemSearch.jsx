@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isViewerUser } from "../utils/auth";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
+import { siblingFixtureAreas } from "../utils/testAreas";
 import { navigateFrom } from "../utils/navigation";
 
 const MIN_SEARCH_LENGTH = 2;
@@ -90,7 +91,10 @@ export default function DashboardItemSearch({ inventory = [] }) {
 
     let matches = inventory.filter((item) => {
       if (projectFilter && item.project_name !== projectFilter) return false;
-      if (testAreaFilter && item.test_area !== testAreaFilter) return false;
+      if (testAreaFilter) {
+        const shared = siblingFixtureAreas(testAreaFilter);
+        if (!shared.includes(item.test_area)) return false;
+      }
 
       const qty = Number(item.item_current_quantity) || 0;
       if (inStockOnly && qty <= 0) return false;

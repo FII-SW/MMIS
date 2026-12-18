@@ -1,6 +1,6 @@
 export const PM_STATES = ["overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
-/** Status filter tiles on work lists — On Hold / Development cover out-of-service; no separate PM paused tile. */
-export const PM_FILTER_STATES = ["overdue", "due_soon", "never", "ok", "on_hold", "development"];
+/** Status filter tiles on work lists, including fixtures whose PM is paused. */
+export const PM_FILTER_STATES = ["overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
 export const PM_STATE_RANK = {
   overdue: 0,
   due_soon: 1,
@@ -71,6 +71,7 @@ export function describeDue(entry) {
   if (entry?.state === "development") return "Development";
   if (!entry || entry.days_until_due == null) return "Never done";
   const days = entry.days_until_due;
+  if (entry.failed_open && days >= 0) return "Overdue — last PM failed";
   if (days < 0) return `Overdue by ${plural(-days, "day")}`;
   if (days === 0) return "Due today";
   if (entry.state === "never") return `First PM due in ${plural(days, "day")}`;

@@ -344,3 +344,54 @@ class PurchaseRequisition(Base):
     raised_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Ticket(Base):
+    """Floor ticket: a bug, task, or request that can be assigned and scored."""
+
+    __tablename__ = "tickets"
+
+    ticket_id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    # bug | task | request | pm | inventory | other
+    ticket_type = Column(String(20), nullable=False, default="task", server_default="task", index=True)
+    # low | medium | high | critical
+    priority = Column(String(20), nullable=False, default="medium", server_default="medium", index=True)
+    # open | in_progress | resolved | closed | cancelled
+    status = Column(String(20), nullable=False, default="open", server_default="open", index=True)
+    project_name = Column(String(100), nullable=True, index=True)
+    test_area = Column(String(50), nullable=True)
+    fixture_id = Column(Integer, ForeignKey("fixtures.fixture_id"), nullable=True, index=True)
+    opened_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
+    assigned_to_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True, index=True)
+    due_at = Column(DateTime(timezone=True), nullable=True)
+    resolution_note = Column(Text, nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TicketComment(Base):
+    __tablename__ = "ticket_comments"
+
+    comment_id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.ticket_id"), nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class TicketPointEvent(Base):
+    """Points awarded or taken back when a ticket is resolved or reopened."""
+
+    __tablename__ = "ticket_point_events"
+
+    event_id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.ticket_id"), nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
+    points = Column(Integer, nullable=False)
+    reason = Column(String(200), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)

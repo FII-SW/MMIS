@@ -6,6 +6,7 @@ import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PageLoadingState from "../components/PageLoadingState";
 import { useNotifications } from "../contexts/NotificationContext";
 import { apiErrorMessage } from "../utils/apiError";
+import { siblingFixtureAreas } from "../utils/testAreas";
 
 const MIN_SEARCH_LENGTH = 2;
 
@@ -142,7 +143,9 @@ export default function TransferItemPage() {
       return;
     }
     const query = { project: destItem.project_name || "" };
-    if (destItem.test_area) query.test_area = destItem.test_area;
+    const areas = siblingFixtureAreas(destItem.test_area);
+    if (areas.length > 1) query.test_areas = areas.join(",");
+    else if (destItem.test_area) query.test_area = destItem.test_area;
     API.get("/fixtures/filter", { params: query })
       .then((res) => setFixtures(Array.isArray(res.data) ? res.data : []))
       .catch(() => setFixtures([]));
@@ -358,7 +361,7 @@ export default function TransferItemPage() {
                   <option value="">None</option>
                   {fixtures.map((fx) => (
                     <option key={fx.fixture_id} value={fx.fixture_id}>
-                      {fx.fixture_name}
+                      {fx.fixture_name}{fx.test_area ? ` · ${fx.test_area}` : ""}
                     </option>
                   ))}
                 </select>
