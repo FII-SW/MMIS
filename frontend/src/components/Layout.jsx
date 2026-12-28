@@ -66,7 +66,6 @@ export default function Layout({ children }) {
       { path: "/dashboard/alerts", label: "Low Stock" },
       { path: "/dashboard/reports", label: "Reports" },
       { path: "/dashboard/activity", label: "Activity History" },
-      { path: "/dashboard/tickets", label: "Tickets" },
       { path: "/dashboard/documents", label: "Documents" },
       { path: "/dashboard/servers", label: "Servers" },
       // Calibration lives under Keysight fixtures (Fixture Maintenance), not as a sidebar item.

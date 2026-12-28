@@ -435,6 +435,14 @@ def ensure_inventory_family_column():
     )
 
 
+def ensure_ticket_columns():
+    """Comment kind on tickets created before handoff and resolution comments."""
+    _add_missing_columns(
+        "ticket_comments",
+        {"comment_kind": "VARCHAR(20) NOT NULL DEFAULT 'comment'"},
+    )
+
+
 def ensure_calibration_columns():
     """Additive columns if the calibration tables were created by an earlier build."""
     _add_missing_columns("calibration_assets", {"description": "VARCHAR(255)"})
@@ -458,6 +466,7 @@ def run_startup_migrations():
             ensure_servers_columns()
             ensure_inventory_family_column()
             ensure_calibration_columns()
+            ensure_ticket_columns()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": MIGRATION_LOCK_ID})
 

@@ -105,11 +105,12 @@ function buildCommands(role) {
     },
     {
       id: "tickets",
-      group: "Go",
+      group: "Apps",
       label: "Tickets",
-      hint: "Bugs, assignment, KPI points",
-      path: "/dashboard/tickets",
-      keywords: "bug ticket kpi points assign",
+      hint: "Bugs, assignment, KPI · opens in new tab",
+      action: "linked",
+      appId: "tickets",
+      keywords: "bug ticket kpi points assign sister",
     },
     {
       id: "docs",
@@ -291,8 +292,9 @@ export default function CommandPalette() {
         celebrate({ intensity: 1.2 });
         return;
       }
-      if (cmd.action === "l6") {
-        openLinkedApp(linkedApps.find((a) => a.id === "l6-test-dashboard") || linkedApps[0]);
+      if (cmd.action === "l6" || cmd.action === "linked") {
+        const appId = cmd.appId || "l6-test-dashboard";
+        openLinkedApp(linkedApps.find((a) => a.id === appId) || linkedApps[0]);
         return;
       }
       if (cmd.path) navigate(cmd.path);

@@ -381,6 +381,23 @@ class TicketComment(Base):
     ticket_id = Column(Integer, ForeignKey("tickets.ticket_id"), nullable=False, index=True)
     employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
     body = Column(Text, nullable=False)
+    # comment | resolution | handoff | reopen
+    comment_kind = Column(String(20), nullable=False, default="comment", server_default="comment")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class TicketEvent(Base):
+    """One step in a ticket's history: opened, handed off, started, resolved, closed, reopened."""
+
+    __tablename__ = "ticket_events"
+
+    event_id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.ticket_id"), nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True, index=True)
+    kind = Column(String(30), nullable=False, index=True)
+    message = Column(String(500), nullable=False)
+    from_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+    to_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 

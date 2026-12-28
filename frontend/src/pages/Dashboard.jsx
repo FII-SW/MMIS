@@ -359,7 +359,7 @@ export default function Dashboard() {
                     {ticketAttention.open > 0 && (
                       <button
                         type="button"
-                        onClick={() => navigate("/dashboard/tickets")}
+                        onClick={() => window.open("/dashboard/tickets", "_blank", "noopener,noreferrer")}
                         className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white shadow hover:bg-blue-700"
                       >
                         {ticketAttention.open} open ticket{ticketAttention.open === 1 ? "" : "s"}

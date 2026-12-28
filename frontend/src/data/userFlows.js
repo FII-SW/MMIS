@@ -314,12 +314,12 @@ export const USER_FLOWS = [
     path: "/dashboard/tickets",
     outcome: "The ticket is tracked from open to closed. The assignee's KPI points update when it is resolved.",
     steps: [
-      { title: "Open Tickets", detail: "It is in the left sidebar, or use Open ticket on that page." },
+      { title: "Open Tickets", detail: "Use the apps button in the header (Foxconn apps) and choose Tickets. It opens in its own tab." },
       { title: "Describe the bug or task", detail: "Pick Bug, Task, Request, PM, Inventory, or Other, and a priority. Add a due date if it has one." },
-      { title: "Assign it", detail: "Users and admins can assign the ticket. The assignee is notified." },
-      { title: "Resolve it", detail: "The assignee writes how it was fixed. Points: Low 5, Medium 10, High 15, Critical 25, plus 5 if it was on time." },
+      { title: "Hand it off", detail: "The opener, the current assignee, or an admin can hand the ticket to someone else. A short note is required, and both people are notified." },
+      { title: "Resolve it", detail: "The assignee writes how it was fixed in the comment box and presses Resolve. That note stays in the activity history. Points: Low 5, Medium 10, High 15, Critical 25, plus 5 if it was on time." },
       { title: "Check KPI and Analysis", detail: "KPI ranks people by points this month. Analysis shows tickets by type, priority, status, and week." },
     ],
-    note: "Reopening a resolved ticket takes 5 points back. Viewers can open a ticket and comment. They cannot assign it.",
+    note: "Reopening needs a reason and takes 5 points back. Viewers can open a ticket and comment. They cannot hand it off.",
   },
 ];

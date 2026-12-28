@@ -74,6 +74,7 @@ const ACTIONS = [
     label: "Tickets",
     description: "Bugs, tasks, and KPI points",
     path: "/dashboard/tickets",
+    newTab: true,
     icon: "🎫",
     tone: "indigo",
     roles: ["admin", "user", "viewer"],
@@ -154,7 +155,13 @@ export default function DashboardQuickActions({ lowStockCount = 0 }) {
             <button
               key={action.id}
               type="button"
-              onClick={() => navigate(action.path)}
+              onClick={() => {
+                if (action.newTab) {
+                  window.open(action.path, "_blank", "noopener,noreferrer");
+                  return;
+                }
+                navigate(action.path);
+              }}
               className={`relative rounded-lg border p-3 text-left transition shadow-sm hover:shadow ${TONE[action.tone]}`}
             >
               {badge != null && (

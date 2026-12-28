@@ -96,7 +96,8 @@ export default function TicketsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [comment, setComment] = useState("");
-  const [resolveNote, setResolveNote] = useState("");
+  const [handoffTo, setHandoffTo] = useState("");
+  const [handoffNote, setHandoffNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -196,6 +197,9 @@ export default function TicketsPage() {
     try {
       const res = await API.patch(`/tickets/${detail.ticket_id}`, body);
       setDetail(res.data);
+      setComment("");
+      setHandoffNote("");
+      setHandoffTo("");
       if (tab === "board" || tab === "mine") await loadList();
     } catch (err) {
       setError(err.response?.data?.detail || "Could not update the ticket");
@@ -220,8 +224,12 @@ export default function TicketsPage() {
   };
 
   const canAssign = !viewer;
-  const canResolve = detail && (admin || detail.assigned_to_employee_id === me);
-  const canClose = detail && (admin || detail.opened_by_employee_id === me);
+  const isAssignee = detail && detail.assigned_to_employee_id === me;
+  const isOpener = detail && detail.opened_by_employee_id === me;
+  const canHandOff = detail && canAssign && (admin || isOpener || isAssignee);
+  const canResolve = detail && (admin || isAssignee);
+  const canClose = detail && (admin || isOpener);
+  const canStart = detail && (admin || isAssignee || isOpener);
 
   return (
     <div className="space-y-4">
@@ -535,26 +543,51 @@ export default function TicketsPage() {
               {detail.test_area && <div>Area: {detail.test_area}</div>}
             </dl>
 
-            {canAssign && detail.status !== "closed" && detail.status !== "cancelled" && (
-              <label className="mt-4 block text-xs font-semibold text-slate-500">
-                Assign to
+            {canHandOff && detail.status !== "closed" && detail.status !== "cancelled" && detail.status !== "resolved" && (
+              <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-gray-700">
+                <p className="text-xs font-semibold text-slate-500">Hand off to another person</p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Now with {detail.assigned_to_name || "nobody"}. The next person is notified.
+                </p>
                 <select
-                  value={detail.assigned_to_employee_id || ""}
-                  onChange={(event) => patchTicket({ assigned_to_employee_id: event.target.value || null })}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                  value={handoffTo}
+                  onChange={(event) => setHandoffTo(event.target.value)}
+                  className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
                 >
-                  <option value="">Unassigned</option>
-                  {people.map((person) => (
-                    <option key={person.employee_id} value={person.employee_id}>
-                      {person.employee_name}
-                    </option>
-                  ))}
+                  <option value="">Choose a person</option>
+                  {people
+                    .filter((person) => person.employee_id !== detail.assigned_to_employee_id)
+                    .map((person) => (
+                      <option key={person.employee_id} value={person.employee_id}>
+                        {person.employee_name}
+                      </option>
+                    ))}
                 </select>
-              </label>
+                <textarea
+                  value={handoffNote}
+                  onChange={(event) => setHandoffNote(event.target.value)}
+                  placeholder="What should the next person know?"
+                  rows={2}
+                  className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  disabled={saving || !handoffTo}
+                  onClick={() =>
+                    patchTicket({
+                      assigned_to_employee_id: Number(handoffTo),
+                      handoff_note: handoffNote,
+                    })
+                  }
+                  className="mt-2 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Hand off
+                </button>
+              </div>
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {detail.status === "open" && (
+              {canStart && detail.status === "open" && (
                 <button type="button" disabled={saving} onClick={() => patchTicket({ status: "in_progress" })} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white">
                   Start
                 </button>
@@ -563,7 +596,7 @@ export default function TicketsPage() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => patchTicket({ status: "resolved", resolution_note: resolveNote })}
+                  onClick={() => patchTicket({ status: "resolved", resolution_note: comment })}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
                 >
                   Resolve
@@ -575,7 +608,12 @@ export default function TicketsPage() {
                 </button>
               )}
               {canClose && (detail.status === "resolved" || detail.status === "closed") && (
-                <button type="button" disabled={saving} onClick={() => patchTicket({ status: "open" })} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => patchTicket({ status: "open", reopen_note: comment })}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
+                >
                   Reopen
                 </button>
               )}
@@ -585,41 +623,60 @@ export default function TicketsPage() {
                 </button>
               )}
             </div>
-            {canResolve && (detail.status === "open" || detail.status === "in_progress") && (
-              <textarea
-                value={resolveNote}
-                onChange={(event) => setResolveNote(event.target.value)}
-                placeholder="How was it resolved?"
-                rows={2}
-                className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
-              />
-            )}
-            {detail.resolution_note && (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-                {detail.resolution_note}
-              </p>
-            )}
 
-            <h3 className="mt-5 text-sm font-bold">Comments</h3>
+            <h3 className="mt-5 text-sm font-bold">Activity</h3>
             <div className="mt-2 space-y-2">
-              {(detail.comments || []).map((row) => (
-                <div key={row.comment_id} className="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-gray-900">
-                  <p className="text-xs font-semibold text-slate-500">
-                    {row.employee_name} · {formatWhen(row.created_at)}
-                  </p>
-                  <p className="text-slate-700 dark:text-gray-200">{row.body}</p>
-                </div>
-              ))}
+              {(detail.activity || []).map((row) => {
+                const tone =
+                  row.kind === "resolution"
+                    ? "bg-emerald-50 dark:bg-emerald-950/40"
+                    : row.kind === "handoff"
+                      ? "bg-blue-50 dark:bg-blue-950/40"
+                      : row.kind === "reopen"
+                        ? "bg-amber-50 dark:bg-amber-950/40"
+                        : row.kind === "comment"
+                          ? "bg-slate-50 dark:bg-gray-900"
+                          : "bg-transparent px-0";
+                const label =
+                  row.kind === "resolution"
+                    ? "Resolved"
+                    : row.kind === "handoff"
+                      ? "Handoff"
+                      : row.kind === "reopen"
+                        ? "Reopened"
+                        : row.kind === "comment"
+                          ? "Comment"
+                          : null;
+                return (
+                  <div key={row.id} className={`rounded-lg px-3 py-2 text-sm ${tone}`}>
+                    <p className="text-xs font-semibold text-slate-500">
+                      {label ? `${label} · ` : ""}
+                      {row.employee_name || "MMIS"} · {formatWhen(row.created_at)}
+                    </p>
+                    <p className="text-slate-700 dark:text-gray-200">{row.body}</p>
+                  </div>
+                );
+              })}
+              {(detail.activity || []).length === 0 && (
+                <p className="text-xs text-slate-400">No activity yet.</p>
+              )}
             </div>
-            <form onSubmit={sendComment} className="mt-2 flex gap-2">
-              <input
+            <form onSubmit={sendComment} className="mt-2 space-y-2">
+              <textarea
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
-                placeholder="Add a comment"
-                className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                placeholder={
+                  detail.status === "resolved" || detail.status === "closed"
+                    ? "Why are you reopening this?"
+                    : canResolve
+                      ? "Comment, or write how you resolved it and press Resolve"
+                      : "Add a comment"
+                }
+                rows={3}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
               />
               <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">
-                Send
+                Add comment
               </button>
             </form>
             {(detail.points || []).length > 0 && (

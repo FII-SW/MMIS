@@ -23,7 +23,7 @@ function ExternalIcon({ className = "h-3.5 w-3.5" }) {
   );
 }
 
-/** Google-style app launcher for sister tools (L6 Test Dashboard, …). */
+/** Google-style app launcher for sister tools (L6 Test Dashboard, Tickets, …). */
 export default function AppLauncher() {
   const linkedApps = useLinkedApps();
   const [open, setOpen] = useState(false);

@@ -34,6 +34,16 @@ export function buildLinkedApps(serverLinks = {}) {
       accent: "from-sky-600 to-blue-700",
       iconBg: "bg-gradient-to-br from-sky-500 to-blue-700",
     },
+    {
+      id: "tickets",
+      name: "Tickets",
+      shortName: "TK",
+      description: "Bugs, assignment, and KPI points",
+      href: "/dashboard/tickets",
+      badge: "KPI",
+      accent: "from-violet-600 to-indigo-700",
+      iconBg: "bg-gradient-to-br from-violet-500 to-indigo-700",
+    },
   ];
 }
 

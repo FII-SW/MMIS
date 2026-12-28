@@ -131,6 +131,37 @@ def _link(ticket_id: int) -> str:
     return f"/dashboard/tickets?ticket={ticket_id}"
 
 
+def _person_name(db: Session, employee_id) -> str:
+    if not employee_id:
+        return "Unassigned"
+    person = db.query(models.Employee).filter(models.Employee.employee_id == employee_id).first()
+    return person.employee_name if person else "Unknown"
+
+
+def _add_event(db: Session, ticket_id: int, employee_id, kind: str, message: str, from_id=None, to_id=None):
+    db.add(
+        models.TicketEvent(
+            ticket_id=ticket_id,
+            employee_id=employee_id,
+            kind=kind,
+            message=message[:500],
+            from_employee_id=from_id,
+            to_employee_id=to_id,
+        )
+    )
+
+
+def _add_comment(db: Session, ticket_id: int, employee_id: int, body: str, kind: str = "comment"):
+    db.add(
+        models.TicketComment(
+            ticket_id=ticket_id,
+            employee_id=employee_id,
+            body=body[:4000],
+            comment_kind=kind,
+        )
+    )
+
+
 def _notify_people(db: Session, ticket: models.Ticket, actor_id: int, kind: str, title: str, message: str):
     targets = {ticket.opened_by_employee_id, ticket.assigned_to_employee_id}
     targets.discard(None)
@@ -323,6 +354,16 @@ def create_ticket(request: Request, data: dict, db: Session = Depends(get_db)):
     )
     db.add(ticket)
     db.flush()
+    _add_event(db, ticket.ticket_id, employee_id, "opened", f"Opened T-{ticket.ticket_id}")
+    if assigned_to:
+        _add_event(
+            db,
+            ticket.ticket_id,
+            employee_id,
+            "assigned",
+            f"Assigned to {_person_name(db, assigned_to)}",
+            to_id=assigned_to,
+        )
     if assigned_to and assigned_to != employee_id:
         notify(
             db,
@@ -482,7 +523,16 @@ def get_ticket(ticket_id: int, request: Request, db: Session = Depends(get_db)):
         .order_by(models.TicketComment.created_at)
         .all()
     )
-    comment_people = _employee_map(db, {row.employee_id for row in comments})
+    events = (
+        db.query(models.TicketEvent)
+        .filter(models.TicketEvent.ticket_id == ticket_id)
+        .order_by(models.TicketEvent.created_at, models.TicketEvent.event_id)
+        .all()
+    )
+    comment_people = _employee_map(
+        db,
+        {row.employee_id for row in comments} | {row.employee_id for row in events if row.employee_id},
+    )
     points = (
         db.query(models.TicketPointEvent)
         .filter(models.TicketPointEvent.ticket_id == ticket_id)
@@ -496,10 +546,43 @@ def get_ticket(ticket_id: int, request: Request, db: Session = Depends(get_db)):
             "employee_id": row.employee_id,
             "employee_name": _name(comment_people, row.employee_id),
             "body": row.body,
+            "comment_kind": row.comment_kind or "comment",
             "created_at": row.created_at,
         }
         for row in comments
     ]
+    activity = [
+        {
+            "id": f"e-{row.event_id}",
+            "kind": row.kind,
+            "employee_name": _name(comment_people, row.employee_id),
+            "body": row.message,
+            "created_at": row.created_at,
+        }
+        for row in events
+    ]
+    for row in comments:
+        activity.append(
+            {
+                "id": f"c-{row.comment_id}",
+                "kind": row.comment_kind or "comment",
+                "employee_name": _name(comment_people, row.employee_id),
+                "body": row.body,
+                "created_at": row.created_at,
+            }
+        )
+    if ticket.resolution_note and not any((row.comment_kind or "") == "resolution" for row in comments):
+        activity.append(
+            {
+                "id": "legacy-resolution",
+                "kind": "resolution",
+                "employee_name": payload.get("resolved_by_name"),
+                "body": ticket.resolution_note,
+                "created_at": ticket.resolved_at or ticket.updated_at,
+            }
+        )
+    activity.sort(key=lambda row: (str(row.get("created_at") or ""), row["id"]))
+    payload["activity"] = activity
     payload["points"] = [
         {"points": row.points, "reason": row.reason, "employee_id": row.employee_id, "created_at": row.created_at}
         for row in points
@@ -515,7 +598,7 @@ def add_comment(ticket_id: int, request: Request, data: dict, db: Session = Depe
     body = str(data.get("body") or "").strip()
     if len(body) < 1:
         raise HTTPException(status_code=400, detail="Comment cannot be empty")
-    db.add(models.TicketComment(ticket_id=ticket_id, employee_id=employee_id, body=body[:4000]))
+    _add_comment(db, ticket_id, employee_id, body, "comment")
     ticket.updated_at = _now()
     _notify_people(db, ticket, employee_id, "ticket_comment", f"Comment on T-{ticket_id}", body[:180])
     db.commit()
@@ -545,14 +628,43 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
             if not person or person.employee_active is False:
                 raise HTTPException(status_code=400, detail="Assignee not found")
         if assigned_to != ticket.assigned_to_employee_id:
+            previous = ticket.assigned_to_employee_id
+            handoff = str(data.get("handoff_note") or "").strip()
+            if previous and len(handoff) < 3:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Add a handoff note so the next person knows what to do",
+                )
             ticket.assigned_to_employee_id = assigned_to
+            from_name = _person_name(db, previous)
+            to_name = _person_name(db, assigned_to)
+            _add_event(
+                db,
+                ticket.ticket_id,
+                employee_id,
+                "assigned",
+                f"Handed off from {from_name} to {to_name}",
+                from_id=previous,
+                to_id=assigned_to,
+            )
+            if handoff:
+                _add_comment(db, ticket.ticket_id, employee_id, handoff, "handoff")
             if assigned_to and assigned_to != employee_id:
                 notify(
                     db,
                     assigned_to,
                     "ticket_assigned",
-                    f"Ticket T-{ticket.ticket_id} assigned to you",
-                    ticket.title,
+                    f"Ticket T-{ticket.ticket_id} handed to you",
+                    handoff or ticket.title,
+                    _link(ticket.ticket_id),
+                )
+            if previous and previous != employee_id and previous != assigned_to:
+                notify(
+                    db,
+                    previous,
+                    "ticket_updated",
+                    f"T-{ticket.ticket_id} was handed to {to_name}",
+                    handoff or ticket.title,
                     _link(ticket.ticket_id),
                 )
 
@@ -577,17 +689,21 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
         if status != previous:
             if status == "in_progress" and not (admin or assignee or opener):
                 raise HTTPException(status_code=403, detail="Only the assignee, opener, or an admin can start this ticket")
+            if status == "in_progress":
+                _add_event(db, ticket.ticket_id, employee_id, "started", "Started work")
             if status == "resolved":
                 if not (admin or assignee):
                     raise HTTPException(status_code=403, detail="Only the assignee or an admin can resolve this ticket")
-                note = str(data.get("resolution_note") or ticket.resolution_note or "").strip()
+                note = str(data.get("resolution_note") or data.get("comment") or "").strip()
                 if len(note) < 3:
-                    raise HTTPException(status_code=400, detail="Add a short note about how it was resolved")
+                    raise HTTPException(status_code=400, detail="Write how it was resolved in the comment")
                 ticket.resolution_note = note
                 ticket.resolved_at = _now()
                 ticket.resolved_by_employee_id = employee_id
                 if not ticket.assigned_to_employee_id:
                     ticket.assigned_to_employee_id = employee_id
+                _add_comment(db, ticket.ticket_id, employee_id, note, "resolution")
+                _add_event(db, ticket.ticket_id, employee_id, "resolved", "Marked resolved")
                 _award_resolve(db, ticket, ticket.assigned_to_employee_id or employee_id)
             if status == "closed":
                 if previous != "resolved":
@@ -595,16 +711,25 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
                 if not (admin or opener):
                     raise HTTPException(status_code=403, detail="Only the opener or an admin can close a resolved ticket")
                 ticket.closed_at = _now()
+                _add_event(db, ticket.ticket_id, employee_id, "closed", "Closed the ticket")
             if status == "cancelled":
                 if not (admin or opener):
                     raise HTTPException(status_code=403, detail="Only the opener or an admin can cancel a ticket")
                 if previous in ("resolved", "closed"):
                     raise HTTPException(status_code=400, detail="A resolved ticket cannot be cancelled")
+                _add_event(db, ticket.ticket_id, employee_id, "cancelled", "Cancelled the ticket")
             if status in ("open", "in_progress") and previous in ("resolved", "closed"):
                 if not (admin or opener):
                     raise HTTPException(status_code=403, detail="Only the opener or an admin can reopen a ticket")
+                reason = str(data.get("reopen_note") or data.get("comment") or "").strip()
+                if len(reason) < 3:
+                    raise HTTPException(status_code=400, detail="Write why this ticket is being reopened")
                 _penalize_reopen(db, ticket)
+                _add_comment(db, ticket.ticket_id, employee_id, reason, "reopen")
+                _add_event(db, ticket.ticket_id, employee_id, "reopened", "Reopened the ticket")
+                ticket.resolution_note = None
                 ticket.resolved_at = None
+                ticket.resolved_by_employee_id = None
                 ticket.closed_at = None
             ticket.status = status
             _notify_people(
