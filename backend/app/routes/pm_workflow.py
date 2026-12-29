@@ -665,6 +665,9 @@ def void_pm_record(pm_id: int, payload: RecordVoid, request: Request, db: Sessio
         },
         synchronize_session=False,
     )
+    from ..utils.pm_ticket_kpi import reverse_pm_completion_ticket
+
+    reverse_pm_completion_ticket(db, pm_id, f"PM #{pm_id} voided: {reason}")
     _audit(db, pm_id, "void", employee_id, {"reason": reason})
     log_action(
         db, user, "void", "pm_record", pm_id,
@@ -691,6 +694,12 @@ def delete_pm_record(pm_id: int, request: Request, db: Session = Depends(get_db)
     )
 
     # Stock transactions stay (the parts were used) but are no longer linked to this PM.
+    from ..utils.pm_ticket_kpi import reverse_pm_completion_ticket
+
+    reverse_pm_completion_ticket(db, pm_id, f"PM #{pm_id} deleted")
+    db.query(models.Ticket).filter(models.Ticket.pm_id == pm_id).update(
+        {models.Ticket.pm_id: None}, synchronize_session=False
+    )
     db.query(models.Transaction).filter(models.Transaction.pm_id == pm_id).update(
         {models.Transaction.pm_id: None}, synchronize_session=False
     )

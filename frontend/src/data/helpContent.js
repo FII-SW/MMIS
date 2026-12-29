@@ -79,6 +79,15 @@ export const WORKFLOW_CARDS = [
     roles: ["admin"],
     articleId: "transfer-flow",
   },
+  {
+    id: "tickets",
+    title: "Tickets",
+    icon: "🎫",
+    description: "Report a bug or task, assign it, and close it when the fix is accepted.",
+    color: "blue",
+    roles: ["admin", "user", "viewer"],
+    articleId: "tickets-flow",
+  },
 ];
 
 /** @type {HelpArticle[]} */
@@ -93,6 +102,7 @@ export const HELP_ARTICLES = [
       "Sign in with your employee username and password.",
       "New people can Create an account on the sign-in page. Self-signup always starts as Viewer. A Super Admin changes the access level under Super Admin → Users.",
       "Use the left sidebar for Request, Return, Reports, Alerts, Documents, Fixture Maintenance, and more. How it works, at the bottom of the sidebar, shows the steps for each of these.",
+      "Tickets is a sister tool. Open it from the apps button in the header. Use it for bugs and tasks, not for stock checkout.",
       "Use the blue Back button at the top-left to go to the previous step.",
       "Admins also see Restock and Transfer in the sidebar.",
     ],
@@ -722,6 +732,54 @@ export const HELP_ARTICLES = [
     links: [{ label: "Open Activity History", path: "/dashboard/activity" }],
     keywords: ["activity", "history", "audit", "log", "who", "trace"],
     routes: ["/dashboard/activity"],
+  },
+  {
+    id: "tickets-flow",
+    title: "Tickets",
+    icon: "🎫",
+    category: "Workflows",
+    summary: "Open a bug or task, assign it, resolve it, and close it. Tickets is a sister tool, separate from stock.",
+    roles: ["admin", "user", "viewer"],
+    sections: [
+      {
+        heading: "Open a ticket",
+        steps: [
+          "Open the apps button in the header and choose Tickets.",
+          "Press Open ticket. Enter a title and what happened.",
+          "Pick the type and priority. Add a due date if the work has one.",
+          "Type a name to assign it, and type a fixture name if the ticket belongs to a fixture.",
+          "Attach a screenshot, photo, PDF, or log if it helps.",
+        ],
+      },
+      {
+        heading: "Work the ticket",
+        steps: [
+          "Open the ticket. The blue note says the next step.",
+          "If it is unassigned, press Assign to me, or hand it to another person with a short note.",
+          "The opener or an admin can press Edit details to fix the title, description, priority, or due date.",
+          "In Activity, press Start when work begins.",
+          "The assignee writes how it was fixed and presses Resolve. Resolve stays off until that note is written.",
+          "The opener or an admin then presses Close ticket.",
+        ],
+      },
+      {
+        heading: "Cancel, reopen, and find tickets",
+        steps: [
+          "Cancel ticket asks for a reason. Cancelled tickets leave the board. Find them with the Cancelled filter.",
+          "To reopen, write why in the comment box, then press Reopen.",
+          "Search by ticket number, such as T-4, or by fixture name. Filter by overdue, priority, or assignee.",
+          "My tickets shows tickets you opened or that are assigned to you.",
+          "KPI shows points. Analysis shows tickets by type, priority, status, and week.",
+          "Completing a PM creates a closed PM ticket and awards 5 points. Weekly, biweekly, and monthly PMs all count the same. Filter type PM or open My tickets to see those completions. Voiding the PM takes the points back.",
+        ],
+      },
+    ],
+    links: [
+      { label: "Open Tickets", path: "/dashboard/tickets" },
+      { label: "How it works", path: "/dashboard/how-it-works?flow=tickets" },
+    ],
+    keywords: ["ticket", "bug", "task", "assign", "resolve", "kpi", "handoff", "overdue"],
+    routes: ["/dashboard/tickets"],
   },
   {
     id: "customized-report",

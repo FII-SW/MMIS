@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import API from "../api";
 import { getTokenSession, isAdminUser, isViewerUser } from "../utils/auth";
-import { formatDate, formatDateTimeCentral } from "../utils/datetime";
+import { formatDate, formatDateTimeCentral, plantDayKey } from "../utils/datetime";
 import { openProtectedFile } from "../utils/files";
 import { fixtureMatchesSearch } from "../utils/fixtureSearch";
 import { textMatchesSearch } from "../utils/searchText";
@@ -60,51 +60,83 @@ function inResolvedColumn(ticket) {
 
 function FixturePicker({ fixtures, value, onChange }) {
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const selectedFixture = fixtures.find((fixture) => String(fixture.fixture_id) === String(value || ""));
   const matches = fixtures.filter((fixture) => fixtureMatchesSearch(fixture, search));
   return (
     <div className="rounded-lg border border-slate-200 dark:border-gray-600">
       <input
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
         placeholder="Type a fixture name"
-        className="w-full rounded-t-lg border-b border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+        className={`w-full px-3 py-2 text-sm dark:bg-gray-900 dark:text-white ${open ? "rounded-t-lg border-b border-slate-200 dark:border-gray-600" : "rounded-lg"}`}
       />
-      <div className="max-h-44 overflow-y-auto">
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className={`flex w-full px-3 py-2 text-left text-sm ${
-            !value ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
-          }`}
-        >
-          No fixture
-        </button>
-        {matches.map((fixture) => {
-          const selected = String(fixture.fixture_id) === String(value || "");
-          return (
-            <button
-              key={fixture.fixture_id}
-              type="button"
-              onClick={() => onChange(fixture)}
-              className={`flex w-full flex-col px-3 py-2 text-left text-sm ${
-                selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
-              }`}
-            >
-              <span>{fixture.fixture_name}</span>
-              <span className={`text-xs ${selected ? "text-blue-100" : "text-slate-400"}`}>
-                {[fixture.project_name, fixture.test_area].filter(Boolean).join(" · ")}
-              </span>
-            </button>
-          );
-        })}
-        {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching fixture.</p>}
-      </div>
+      {!open && (
+        <p className="border-t border-slate-200 px-3 py-2 text-sm text-slate-600 dark:border-gray-600 dark:text-gray-300">
+          {selectedFixture ? selectedFixture.fixture_name : "No fixture"}
+        </p>
+      )}
+      {open && (
+        <div className="max-h-44 overflow-y-auto">
+          <button
+            type="button"
+            onClick={() => {
+              onChange(null);
+              setSearch("");
+              setOpen(false);
+            }}
+            className={`flex w-full px-3 py-2 text-left text-sm ${
+              !value ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+            }`}
+          >
+            No fixture
+          </button>
+          {matches.map((fixture) => {
+            const selected = String(fixture.fixture_id) === String(value || "");
+            return (
+              <button
+                key={fixture.fixture_id}
+                type="button"
+                onClick={() => {
+                  onChange(fixture);
+                  setSearch("");
+                  setOpen(false);
+                }}
+                className={`flex w-full flex-col px-3 py-2 text-left text-sm ${
+                  selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+                }`}
+              >
+                <span>{fixture.fixture_name}</span>
+                <span className={`text-xs ${selected ? "text-blue-100" : "text-slate-400"}`}>
+                  {[fixture.project_name, fixture.test_area].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+            );
+          })}
+          {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching fixture.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MetaItem({ label, children, tone = "" }) {
+  return (
+    <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-gray-900/60">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
+      <div className={`mt-0.5 text-sm font-semibold text-slate-800 dark:text-gray-100 ${tone}`}>{children}</div>
     </div>
   );
 }
 
 function PersonPicker({ people, value, onChange, excludeId }) {
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const selectedPerson = people.find((person) => String(person.employee_id) === String(value || ""));
   const matches = people.filter((person) => {
     if (excludeId && person.employee_id === excludeId) return false;
     const q = search.trim().toLowerCase();
@@ -115,29 +147,44 @@ function PersonPicker({ people, value, onChange, excludeId }) {
     <div className="rounded-lg border border-slate-200 dark:border-gray-600">
       <input
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
         placeholder="Type a name to find a person"
-        className="w-full rounded-t-lg border-b border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+        className={`w-full px-3 py-2 text-sm dark:bg-gray-900 dark:text-white ${open ? "rounded-t-lg border-b border-slate-200 dark:border-gray-600" : "rounded-lg"}`}
       />
-      <div className="max-h-44 overflow-y-auto">
-        {matches.map((person) => {
-          const selected = String(person.employee_id) === String(value || "");
-          return (
-            <button
-              key={person.employee_id}
-              type="button"
-              onClick={() => onChange(selected ? "" : String(person.employee_id))}
-              className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${
-                selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
-              }`}
-            >
-              <span>{person.employee_name}</span>
-              {selected && <span className="text-xs font-semibold">Selected</span>}
-            </button>
-          );
-        })}
-        {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching person.</p>}
-      </div>
+      {selectedPerson && !open && (
+        <p className="border-t border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-gray-600 dark:text-gray-200">
+          {selectedPerson.employee_name}
+        </p>
+      )}
+      {open && (
+        <div className="max-h-44 overflow-y-auto">
+          {matches.map((person) => {
+            const selected = String(person.employee_id) === String(value || "");
+            return (
+              <button
+                key={person.employee_id}
+                type="button"
+                onClick={() => {
+                  onChange(selected ? "" : String(person.employee_id));
+                  setSearch("");
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${
+                  selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+                }`}
+              >
+                <span>{person.employee_name}</span>
+                {selected && <span className="text-xs font-semibold">Selected</span>}
+              </button>
+            );
+          })}
+          {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching person.</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -203,6 +250,9 @@ export default function TicketsPage() {
   const [proofFiles, setProofFiles] = useState([]);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [descOpen, setDescOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ title: "", description: "", priority: "medium", due_at: "" });
   const startedFromFixture = useRef(false);
 
   const setTab = (next) => {
@@ -218,14 +268,16 @@ export default function TicketsPage() {
     setParams(nextParams);
   };
 
-  const closeTicket = () => {
+  const closeTicket = useCallback(() => {
     const nextParams = new URLSearchParams(params);
     nextParams.delete("ticket");
     setParams(nextParams);
     setDetail(null);
     setCancelOpen(false);
     setCancelReason("");
-  };
+    setDescOpen(false);
+    setEditing(false);
+  }, [params, setParams]);
 
   const loadList = async () => {
     const res = await API.get("/tickets/", {
@@ -290,15 +342,29 @@ export default function TicketsPage() {
       setDetail(null);
       return;
     }
+    setDescOpen(false);
     API.get(`/tickets/${selectedId}`)
       .then((res) => setDetail(res.data))
       .catch((err) => setError(err.response?.data?.detail || "Could not open ticket"));
   }, [selectedId]);
 
+  useEffect(() => {
+    if (!detail && !showForm) return undefined;
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      if (detail) closeTicket();
+      else setShowForm(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [detail, showForm, closeTicket]);
+
   const visible = useMemo(() => {
     return tickets.filter((ticket) => {
       if (statusFilter === "resolved") {
         if (!inResolvedColumn(ticket)) return false;
+      } else if (statusFilter === "overdue") {
+        if (!ticket.overdue) return false;
       } else if (statusFilter) {
         if (ticket.status !== statusFilter) return false;
       } else if (ticket.status === "cancelled") {
@@ -394,6 +460,21 @@ export default function TicketsPage() {
   const canResolve = detail && (admin || isAssignee);
   const canClose = detail && (admin || isOpener);
   const canStart = detail && (admin || isAssignee || isOpener);
+  const canEditDetails = detail && !detail.pm_id && (admin || isOpener) && detail.status !== "cancelled" && detail.status !== "closed";
+  const nextStep =
+    detail?.status === "open"
+      ? canStart
+        ? "Next: press Start in Activity when work begins."
+        : "Next: the assignee, opener, or an admin can start this ticket."
+      : detail?.status === "in_progress"
+        ? canResolve
+          ? "Next: write how it was fixed in Activity, then press Resolve."
+          : "Next: the assignee or an admin resolves this ticket in Activity."
+        : detail?.status === "resolved"
+          ? canClose
+            ? "Next: press Close ticket in Activity if the fix is accepted."
+            : "Next: the opener or an admin closes this resolved ticket."
+          : null;
 
   return (
     <div className="space-y-4">
@@ -458,6 +539,7 @@ export default function TicketsPage() {
               <option value="resolved">Resolved and closed</option>
               <option value="closed">Closed only</option>
               <option value="cancelled">Cancelled</option>
+              <option value="overdue">Overdue</option>
             </select>
             <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
               <option value="">All priorities</option>
@@ -531,11 +613,16 @@ export default function TicketsPage() {
                         key={ticket.ticket_id}
                         type="button"
                         onClick={() => openTicket(ticket.ticket_id)}
-                        className="w-full rounded-lg border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-blue-300 dark:border-gray-700 dark:bg-gray-800"
+                        className={`w-full rounded-lg border bg-white p-3 text-left shadow-sm hover:border-blue-300 dark:bg-gray-800 ${
+                          ticket.overdue ? "border-rose-300 dark:border-rose-800" : "border-slate-200 dark:border-gray-700"
+                        }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-400">T-{ticket.ticket_id}</span>
                           <span className="flex items-center gap-1">
+                            {ticket.overdue && (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">Overdue</span>
+                            )}
                             {ticket.status === "closed" && (
                               <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-100">Closed</span>
                             )}
@@ -545,13 +632,13 @@ export default function TicketsPage() {
                           </span>
                         </div>
                         <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-gray-100">{ticket.title}</p>
+                        {ticket.pm_id && <p className="mt-1 text-[11px] font-semibold text-teal-700">PM completion</p>}
                         <p className="mt-1 text-xs text-slate-500">
                           {labelOf(TYPES, ticket.ticket_type)}
                           {ticket.assigned_to_name ? ` · ${ticket.assigned_to_name}` : " · Unassigned"}
                           {ticket.fixture_name ? ` · ${ticket.fixture_name}` : ""}
-                          {ticket.overdue ? " · Overdue" : ""}
                         </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
+                        <p className={`mt-1 text-[11px] ${ticket.overdue ? "font-semibold text-rose-600" : "text-slate-400"}`}>
                           {ticket.opened_by_name ? `Opened by ${ticket.opened_by_name}` : ""}
                           {ticket.due_at ? ` · Due ${formatDate(ticket.due_at)}` : ""}
                         </p>
@@ -719,12 +806,15 @@ export default function TicketsPage() {
                 placeholder="Test area (optional)"
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
               />
-              <input
-                type="date"
-                value={form.due_at}
-                onChange={(event) => setForm({ ...form, due_at: event.target.value })}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
-              />
+              <label className="text-xs font-semibold text-slate-500">
+                Due date (optional)
+                <input
+                  type="date"
+                  value={form.due_at}
+                  onChange={(event) => setForm({ ...form, due_at: event.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                />
+              </label>
             </div>
             <div>
               <p className="mb-1 text-xs font-semibold text-slate-500">Fixture (optional)</p>
@@ -776,30 +866,75 @@ export default function TicketsPage() {
       )}
 
       {detail && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-3">
-          <aside className="max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-800">
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-3"
+          onClick={closeTicket}
+        >
+          <aside
+            className="max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800 sm:p-6"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-400">T-{detail.ticket_id}</p>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{detail.title}</h2>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{detail.title}</h2>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold uppercase text-white">
+                    {detail.status.replace("_", " ")}
+                  </span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${PRIORITY_TONE[detail.priority] || PRIORITY_TONE.medium}`}>
+                    {detail.priority}
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-600 dark:bg-gray-700 dark:text-gray-200">
+                    {labelOf(TYPES, detail.ticket_type)}
+                  </span>
+                  {detail.overdue && (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-rose-700">Overdue</span>
+                  )}
+                </div>
               </div>
-              <button type="button" onClick={closeTicket} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600 dark:border-gray-600 dark:text-gray-200">
-                Back to board
-              </button>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1">
-              {STATUS_STEPS.map(([id, label]) => {
-                const order = STATUS_STEPS.findIndex(([step]) => step === detail.status);
-                const index = STATUS_STEPS.findIndex(([step]) => step === id);
-                const reached = detail.status !== "cancelled" && index <= order;
-                return (
-                  <span
-                    key={id}
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      reached ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-300"
-                    }`}
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {canEditDetails && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditForm({
+                        title: detail.title || "",
+                        description: detail.description || "",
+                        priority: detail.priority || "medium",
+                        due_at: plantDayKey(detail.due_at) || "",
+                      });
+                      setEditing(true);
+                    }}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600 dark:border-gray-600 dark:text-gray-200"
                   >
-                    {label}
+                    Edit details
+                  </button>
+                )}
+                <button type="button" onClick={closeTicket} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600 dark:border-gray-600 dark:text-gray-200">
+                  Back to board
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1">
+              {STATUS_STEPS.map(([id, label], index) => {
+                const order = STATUS_STEPS.findIndex(([step]) => step === detail.status);
+                const current = detail.status !== "cancelled" && index === order;
+                const done = detail.status !== "cancelled" && index < order;
+                return (
+                  <span key={id} className="flex items-center gap-1">
+                    {index > 0 && <span className={`h-px w-4 ${done || current ? "bg-blue-300" : "bg-slate-200 dark:bg-gray-600"}`} />}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                        current
+                          ? "bg-blue-600 text-white"
+                          : done
+                            ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-200"
+                            : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      {label}
+                    </span>
                   </span>
                 );
               })}
@@ -807,21 +942,107 @@ export default function TicketsPage() {
                 <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">Cancelled</span>
               )}
             </div>
-            <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            {detail.pm_id && (
+              <p className="mt-3 rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-100">
+                This closed ticket was created when the PM was completed. It counts toward KPI. Void the PM record to reverse the points.
+              </p>
+            )}
+            {nextStep && !detail.pm_id && (
+              <p className="mt-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
+                {nextStep}
+              </p>
+            )}
+            {editing && (
+              <form
+                className="mt-3 space-y-2 rounded-xl border border-slate-200 p-3 dark:border-gray-700"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const ok = await patchTicket({
+                    title: editForm.title,
+                    description: editForm.description,
+                    priority: editForm.priority,
+                    due_at: editForm.due_at,
+                  });
+                  if (ok) setEditing(false);
+                }}
+              >
+                <p className="text-xs font-semibold text-slate-500">Edit ticket details</p>
+                <input
+                  required
+                  minLength={3}
+                  value={editForm.title}
+                  onChange={(event) => setEditForm({ ...editForm, title: event.target.value })}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                />
+                <textarea
+                  value={editForm.description}
+                  onChange={(event) => setEditForm({ ...editForm, description: event.target.value })}
+                  rows={3}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={editForm.priority}
+                    onChange={(event) => setEditForm({ ...editForm, priority: event.target.value })}
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                  >
+                    {PRIORITIES.map(([id, label]) => (
+                      <option key={id} value={id}>{label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={editForm.due_at}
+                    onChange={(event) => setEditForm({ ...editForm, due_at: event.target.value })}
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+                    Save details
+                  </button>
+                  <button type="button" onClick={() => setEditing(false)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600">
+                    Cancel edit
+                  </button>
+                </div>
+              </form>
+            )}
+            <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <div>
-            <p className="text-sm text-slate-600 dark:text-gray-300">{detail.description || "No description."}</p>
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-gray-300">
-              <div>Type: {labelOf(TYPES, detail.ticket_type)}</div>
-              <div>Priority: {detail.priority}</div>
-              <div>Status: {detail.status.replace("_", " ")}</div>
-              <div>Due: {detail.due_at ? formatDate(detail.due_at) : "—"}</div>
-              <div>Opened by: {detail.opened_by_name || "—"}</div>
-              <div>Assigned: {detail.assigned_to_name || "Unassigned"}</div>
-              {detail.project_name && <div>Project: {detail.project_name}</div>}
-              {detail.test_area && <div>Area: {detail.test_area}</div>}
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-gray-700">
+              <p className={`whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-gray-300 ${!descOpen && (detail.description || "").length > 280 ? "line-clamp-4" : ""}`}>
+                {detail.description || "No description."}
+              </p>
+              {(detail.description || "").length > 280 && (
+                <button type="button" onClick={() => setDescOpen((open) => !open)} className="mt-2 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                  {descOpen ? "Show less" : "Read full description"}
+                </button>
+              )}
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <MetaItem label="Opened by">{detail.opened_by_name || "—"}</MetaItem>
+              <MetaItem label="Assigned">
+                <span className="flex flex-wrap items-center gap-2">
+                  {detail.assigned_to_name || "Unassigned"}
+                  {canHandOff && !detail.assigned_to_employee_id && me && detail.status !== "closed" && detail.status !== "cancelled" && detail.status !== "resolved" && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => patchTicket({ assigned_to_employee_id: me })}
+                      className="rounded-md bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white"
+                    >
+                      Assign to me
+                    </button>
+                  )}
+                </span>
+              </MetaItem>
+              <MetaItem label="Due" tone={detail.overdue ? "text-rose-700 dark:text-rose-300" : ""}>
+                {detail.due_at ? formatDate(detail.due_at) : "—"}
+              </MetaItem>
+              {detail.project_name && <MetaItem label="Project">{detail.project_name}</MetaItem>}
+              {detail.test_area && <MetaItem label="Area">{detail.test_area}</MetaItem>}
               {detail.fixture_id && (
-                <div className="col-span-2">
-                  Fixture:{" "}
+                <MetaItem label="Fixture">
                   <button
                     type="button"
                     onClick={() => window.open(`/dashboard/maintenance/fixture/${detail.fixture_id}`, "_blank", "noopener,noreferrer")}
@@ -829,15 +1050,15 @@ export default function TicketsPage() {
                   >
                     {detail.fixture_name || `Fixture ${detail.fixture_id}`}
                   </button>
-                </div>
+                </MetaItem>
               )}
-            </dl>
+            </div>
 
-            {canHandOff && detail.status !== "closed" && detail.status !== "cancelled" && detail.status !== "resolved" && (
-              <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-gray-700">
-                <p className="text-xs font-semibold text-slate-500">Hand off to another person</p>
+            {canHandOff && !detail.pm_id && detail.status !== "closed" && detail.status !== "cancelled" && detail.status !== "resolved" && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-gray-700 dark:bg-gray-900/40">
+                <p className="text-xs font-semibold text-slate-600 dark:text-gray-300">Hand off to another person</p>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  Now with {detail.assigned_to_name || "nobody"}. The next person is notified.
+                  Now with {detail.assigned_to_name || "nobody"}. Type a name, add a note, then hand it off.
                 </p>
                 <div className="mt-2">
                   <PersonPicker
@@ -867,89 +1088,6 @@ export default function TicketsPage() {
                 >
                   Hand off
                 </button>
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {canStart && detail.status === "open" && (
-                <button type="button" disabled={saving} onClick={() => patchTicket({ status: "in_progress" })} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white">
-                  Start
-                </button>
-              )}
-              {canResolve && (detail.status === "open" || detail.status === "in_progress") && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => patchTicket({ status: "resolved", resolution_note: comment })}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
-                >
-                  Resolve
-                </button>
-              )}
-              {canClose && detail.status === "resolved" && (
-                <button type="button" disabled={saving} onClick={() => patchTicket({ status: "closed" })} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">
-                  Close ticket
-                </button>
-              )}
-              {canClose && (detail.status === "resolved" || detail.status === "closed") && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => patchTicket({ status: "open", reopen_note: comment })}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-                >
-                  Reopen
-                </button>
-              )}
-              {canClose && (detail.status === "open" || detail.status === "in_progress") && (
-                <button type="button" disabled={saving} onClick={() => setCancelOpen(true)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700">
-                  Cancel ticket
-                </button>
-              )}
-              {canClose && detail.status === "cancelled" && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => patchTicket({ status: "open", reopen_note: comment })}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-                >
-                  Reopen cancelled ticket
-                </button>
-              )}
-              {detail.status === "cancelled" && (
-                <p className="w-full text-xs text-slate-500">Write why in the comment box, then reopen. Find cancelled tickets with the Cancelled status filter.</p>
-              )}
-            </div>
-            {cancelOpen && (
-              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/30">
-                <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">Cancel this ticket?</p>
-                <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">It leaves the open board. You can reopen it later.</p>
-                <textarea
-                  value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                  placeholder="Why is this ticket being cancelled?"
-                  rows={2}
-                  className="mt-2 w-full rounded-lg border border-rose-200 px-3 py-2 text-sm dark:border-rose-900 dark:bg-gray-900 dark:text-white"
-                />
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
-                      const ok = await patchTicket({ status: "cancelled", cancel_note: cancelReason });
-                      if (ok) {
-                        setCancelOpen(false);
-                        setCancelReason("");
-                      }
-                    }}
-                    className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    Yes, cancel ticket
-                  </button>
-                  <button type="button" onClick={() => setCancelOpen(false)} className="rounded-lg px-3 py-1.5 text-xs font-semibold">
-                    Keep ticket
-                  </button>
-                </div>
               </div>
             )}
 
@@ -997,9 +1135,119 @@ export default function TicketsPage() {
               )}
             </div>
             </div>
-            <div>
-            <h3 className="text-sm font-bold">Activity</h3>
-            <div className="mt-2 space-y-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-gray-700 dark:bg-gray-900/40 lg:sticky lg:top-0 lg:self-start">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-gray-100">Activity</h3>
+            <form onSubmit={sendComment} className="mt-2 space-y-2">
+              <textarea
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                placeholder={
+                  detail.status === "resolved" || detail.status === "closed" || detail.status === "cancelled"
+                    ? "Why are you reopening this?"
+                    : canResolve
+                      ? "Comment, or write how you resolved it and press Resolve"
+                      : "Add a comment"
+                }
+                rows={3}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">
+                  Add comment
+                </button>
+                {canStart && !detail.pm_id && detail.status === "open" && (
+                  <button type="button" disabled={saving} onClick={() => patchTicket({ status: "in_progress" })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
+                    Start
+                  </button>
+                )}
+                {canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
+                  <button
+                    type="button"
+                    disabled={saving || comment.trim().length < 3}
+                    onClick={() => patchTicket({ status: "resolved", resolution_note: comment })}
+                    className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    title="Write how it was resolved in the comment box first"
+                  >
+                    Resolve
+                  </button>
+                )}
+                {canClose && !detail.pm_id && detail.status === "resolved" && (
+                  <button type="button" disabled={saving} onClick={() => patchTicket({ status: "closed" })} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">
+                    Close ticket
+                  </button>
+                )}
+                {canClose && !detail.pm_id && (detail.status === "resolved" || detail.status === "closed") && (
+                  <button
+                    type="button"
+                    disabled={saving || comment.trim().length < 3}
+                    onClick={() => patchTicket({ status: "open", reopen_note: comment })}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                  >
+                    Reopen
+                  </button>
+                )}
+                {canClose && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
+                  <button type="button" disabled={saving} onClick={() => setCancelOpen(true)} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700">
+                    Cancel ticket
+                  </button>
+                )}
+                {canClose && !detail.pm_id && detail.status === "cancelled" && (
+                  <button
+                    type="button"
+                    disabled={saving || comment.trim().length < 3}
+                    onClick={() => patchTicket({ status: "open", reopen_note: comment })}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                  >
+                    Reopen cancelled ticket
+                  </button>
+                )}
+              </div>
+              {canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && comment.trim().length < 3 && (
+                <p className="text-xs text-slate-500">Write how it was resolved, then press Resolve.</p>
+              )}
+              {!canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
+                <p className="text-xs text-slate-500">The assignee or an admin can resolve this ticket.</p>
+              )}
+              {(detail.status === "resolved" || detail.status === "closed" || detail.status === "cancelled") && canClose && comment.trim().length < 3 && (
+                <p className="text-xs text-slate-500">Write why you are reopening this, then press Reopen.</p>
+              )}
+              {detail.status === "cancelled" && (
+                <p className="text-xs text-slate-500">Write why in the comment box, then reopen. Find cancelled tickets with the Cancelled status filter.</p>
+              )}
+            </form>
+            {cancelOpen && (
+              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/30">
+                <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">Cancel this ticket?</p>
+                <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">It leaves the open board. You can reopen it later.</p>
+                <textarea
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  placeholder="Why is this ticket being cancelled?"
+                  rows={2}
+                  className="mt-2 w-full rounded-lg border border-rose-200 px-3 py-2 text-sm dark:border-rose-900 dark:bg-gray-900 dark:text-white"
+                />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      const ok = await patchTicket({ status: "cancelled", cancel_note: cancelReason });
+                      if (ok) {
+                        setCancelOpen(false);
+                        setCancelReason("");
+                      }
+                    }}
+                    className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Yes, cancel ticket
+                  </button>
+                  <button type="button" onClick={() => setCancelOpen(false)} className="rounded-lg px-3 py-1.5 text-xs font-semibold">
+                    Keep ticket
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
               {(detail.activity || []).map((row) => {
                 const tone =
                   row.kind === "resolution"
@@ -1039,24 +1287,6 @@ export default function TicketsPage() {
                 <p className="text-xs text-slate-400">No activity yet.</p>
               )}
             </div>
-            <form onSubmit={sendComment} className="mt-2 space-y-2">
-              <textarea
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                placeholder={
-                  detail.status === "resolved" || detail.status === "closed" || detail.status === "cancelled"
-                    ? "Why are you reopening this?"
-                    : canResolve
-                      ? "Comment, or write how you resolved it and press Resolve"
-                      : "Add a comment"
-                }
-                rows={3}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
-              />
-              <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">
-                Add comment
-              </button>
-            </form>
             {(detail.points || []).length > 0 && (
               <div className="mt-4 text-xs text-slate-500">
                 {detail.points.map((row, index) => (

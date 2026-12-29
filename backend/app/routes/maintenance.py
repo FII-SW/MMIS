@@ -1071,6 +1071,10 @@ def create_pm_record(
 
     _sync_issues(db, record, performed, employee_id, label)
 
+    from ..utils.pm_ticket_kpi import create_pm_completion_ticket
+
+    create_pm_completion_ticket(db, record, fixture)
+
     db.commit()
     db.refresh(record)
 

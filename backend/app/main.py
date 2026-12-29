@@ -438,9 +438,30 @@ def ensure_inventory_family_column():
 def ensure_ticket_columns():
     """Comment kind on tickets created before handoff and resolution comments."""
     _add_missing_columns(
+        "tickets",
+        {
+            "fixture_id": "INTEGER REFERENCES fixtures(fixture_id)",
+            "pm_id": "INTEGER REFERENCES fixture_pm_records(pm_id)",
+        },
+    )
+    _add_missing_columns(
         "ticket_comments",
         {"comment_kind": "VARCHAR(20) NOT NULL DEFAULT 'comment'"},
     )
+
+
+def backfill_pm_kpi_tickets():
+    """Give past completed PMs a closed ticket so KPI includes that work."""
+    from .database import SessionLocal
+    from .utils.pm_ticket_kpi import backfill_pm_completion_tickets
+
+    db = SessionLocal()
+    try:
+        backfill_pm_completion_tickets(db)
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
 
 
 def ensure_calibration_columns():
@@ -467,6 +488,7 @@ def run_startup_migrations():
             ensure_inventory_family_column()
             ensure_calibration_columns()
             ensure_ticket_columns()
+            backfill_pm_kpi_tickets()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": MIGRATION_LOCK_ID})
 

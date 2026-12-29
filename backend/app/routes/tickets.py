@@ -30,6 +30,8 @@ POINT_RULES = [
     "Resolving on or before the due date adds 5 points. A ticket with no due date counts as on time.",
     "Reopening a resolved ticket takes 5 points back from the person who resolved it.",
     "Cancelled tickets earn no points.",
+    "A completed PM creates a closed PM ticket and awards 5 points.",
+    "Voiding that PM takes those points back.",
 ]
 
 
@@ -83,6 +85,7 @@ def _serialize(ticket: models.Ticket, people: dict, fixture_name: str | None = N
         "test_area": ticket.test_area,
         "fixture_id": ticket.fixture_id,
         "fixture_name": fixture_name,
+        "pm_id": ticket.pm_id,
         "opened_by_employee_id": ticket.opened_by_employee_id,
         "opened_by_name": _name(people, ticket.opened_by_employee_id),
         "assigned_to_employee_id": ticket.assigned_to_employee_id,
@@ -281,6 +284,7 @@ def list_tickets(
     priority: str | None = None,
     mine: bool = False,
     fixture_id: int | None = None,
+    include_pm_completions: bool = False,
     q: str | None = Query(None),
     db: Session = Depends(get_db),
 ):
@@ -306,6 +310,9 @@ def list_tickets(
         )
     if fixture_id:
         query = query.filter(models.Ticket.fixture_id == fixture_id)
+    show_pm_completions = include_pm_completions or mine or ticket_type == "pm" or bool(q and q.strip())
+    if not show_pm_completions:
+        query = query.filter(models.Ticket.pm_id.is_(None))
     if q and q.strip():
         text = q.strip()
         from ..utils.fixture_search import fixture_search_filter
@@ -328,7 +335,7 @@ def list_tickets(
                 clauses.append(models.Ticket.fixture_id.in_(fixture_ids))
         if clauses:
             query = query.filter(or_(*clauses))
-    tickets = query.order_by(models.Ticket.created_at.desc()).limit(500).all()
+    tickets = query.order_by(models.Ticket.created_at.desc()).limit(2000 if show_pm_completions else 500).all()
     people = _people_for(db, tickets)
     fixtures = _fixture_names(db, tickets)
     return [_serialize(ticket, people, fixtures.get(ticket.fixture_id)) for ticket in tickets]
@@ -436,7 +443,7 @@ def ticket_kpi(request: Request, db: Session = Depends(get_db)):
     )
     resolved_rows = (
         db.query(models.Ticket.resolved_by_employee_id, func.count(models.Ticket.ticket_id))
-        .filter(models.Ticket.resolved_by_employee_id.isnot(None))
+        .filter(models.Ticket.resolved_by_employee_id.isnot(None), models.Ticket.status != "cancelled")
         .group_by(models.Ticket.resolved_by_employee_id)
         .all()
     )
@@ -494,7 +501,7 @@ def ticket_kpi(request: Request, db: Session = Depends(get_db)):
 @router.get("/analysis")
 def ticket_analysis(request: Request, db: Session = Depends(get_db)):
     get_current_user(request)
-    tickets = db.query(models.Ticket).all()
+    tickets = db.query(models.Ticket).filter(models.Ticket.pm_id.is_(None)).all()
     by_status = {status: 0 for status in STATUSES}
     by_type = {kind: 0 for kind in TYPES}
     by_priority = {level: 0 for level in PRIORITIES}
@@ -722,6 +729,11 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
     employee_id = employee_id_from_token(user)
     role = user.get("role")
     ticket = _ticket_or_404(db, ticket_id)
+    if ticket.pm_id:
+        raise HTTPException(
+            status_code=400,
+            detail="This ticket was created from a completed PM. Void that PM record to reverse it.",
+        )
     admin = is_admin(role)
     editor = can_edit(role)
     assignee = ticket.assigned_to_employee_id == employee_id
@@ -779,18 +791,45 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
                     _link(ticket.ticket_id),
                 )
 
+    details_changed = False
+    if "title" in data:
+        if not admin and not opener:
+            raise HTTPException(status_code=403, detail="Only an admin or the opener can edit this ticket")
+        title = str(data.get("title") or "").strip()
+        if len(title) < 3:
+            raise HTTPException(status_code=400, detail="Title must be at least 3 characters")
+        if title[:200] != ticket.title:
+            ticket.title = title[:200]
+            details_changed = True
+
+    if "description" in data:
+        if not admin and not opener:
+            raise HTTPException(status_code=403, detail="Only an admin or the opener can edit this ticket")
+        description = str(data.get("description") or "").strip() or None
+        if description != ticket.description:
+            ticket.description = description
+            details_changed = True
+
     if "priority" in data and data.get("priority"):
         if not admin and not opener:
             raise HTTPException(status_code=403, detail="Only an admin or the opener can change priority")
         priority = str(data["priority"]).strip().lower()
         if priority not in PRIORITIES:
             raise HTTPException(status_code=400, detail="Unknown priority")
-        ticket.priority = priority
+        if priority != ticket.priority:
+            ticket.priority = priority
+            details_changed = True
 
     if "due_at" in data:
         if not admin and not opener:
             raise HTTPException(status_code=403, detail="Only an admin or the opener can change the due date")
-        ticket.due_at = _parse_due(data.get("due_at"))
+        due_at = _parse_due(data.get("due_at"))
+        if due_at != ticket.due_at:
+            ticket.due_at = due_at
+            details_changed = True
+
+    if details_changed:
+        _add_event(db, ticket.ticket_id, employee_id, "updated", "Updated ticket details")
 
     if "status" in data and data.get("status"):
         status = str(data["status"]).strip().lower()

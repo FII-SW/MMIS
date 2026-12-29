@@ -369,6 +369,8 @@ class Ticket(Base):
     project_name = Column(String(100), nullable=True, index=True)
     test_area = Column(String(50), nullable=True)
     fixture_id = Column(Integer, ForeignKey("fixtures.fixture_id"), nullable=True, index=True)
+    # Set when this ticket was created from a completed PM, so KPI can count that work.
+    pm_id = Column(Integer, ForeignKey("fixture_pm_records.pm_id"), nullable=True, unique=True, index=True)
     opened_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=False, index=True)
     assigned_to_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True, index=True)
     due_at = Column(DateTime(timezone=True), nullable=True)
