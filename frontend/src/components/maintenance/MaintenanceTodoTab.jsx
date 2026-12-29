@@ -11,6 +11,7 @@ import { PM_TYPE_LABELS, pmTypeLabel } from "./pmTypes";
 import PMCalendar from "./PMCalendar";
 import useStickyState from "./useStickyState";
 import { navigateFrom } from "../../utils/navigation";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 const TODO_STATES = ["overdue", "due_soon", "never"];
 const PAGE_SIZES = [25, 50, 100];
@@ -170,15 +171,7 @@ export default function MaintenanceTodoTab({ status = "all", project = "", testA
       if (activeAssignee === "me" && fixture.pm_assigned_employee_id !== myId) return false;
       if (activeAssignee === "unassigned" && fixture.pm_assigned_employee_id) return false;
       if (!q) return true;
-      return [
-        fixture.fixture_name,
-        fixture.project_name,
-        fixture.test_area,
-        fixture.production_line,
-        fixture.manufacturer,
-        fixture.asset_tag,
-        fixture.pm_assigned_to,
-      ].some((value) => (value || "").toLowerCase().includes(q));
+      return fixtureMatchesSearch({ ...fixture, description: fixture.pm_assigned_to }, search);
     });
   }, [tasks, search, activeType, activeProject, activeTestArea, activeAssignee, myId]);
 

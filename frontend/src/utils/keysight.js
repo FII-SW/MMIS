@@ -22,29 +22,54 @@ export function normAssetKey(value) {
     .replace(/\s+/g, " ");
 }
 
+function trailingNumber(key) {
+  const match = String(key || "").match(/(\d+)\s*$/);
+  return match ? String(Number(match[1])) : "";
+}
+
+function nameStem(key) {
+  return String(key || "")
+    .replace(/\s*\d+\s*$/, "")
+    .trim();
+}
+
+/** Keysight_3070_01, KEYSIGHT 3070 1, and Keysight-3070-01 are the same system. 30 is not 31. */
+export function calibrationNamesMatch(left, right) {
+  const a = normAssetKey(left);
+  const b = normAssetKey(right);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const aNum = trailingNumber(a);
+  const bNum = trailingNumber(b);
+  if (!aNum || !bNum || aNum !== bNum) return false;
+  return nameStem(a) === nameStem(b);
+}
+
+function uniqueAsset(assets, predicate) {
+  const hits = assets.filter(predicate);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function numbersDisagree(fixture, asset) {
+  const fixtureNum = trailingNumber(normAssetKey(fixture.fixture_name));
+  const assetNum = trailingNumber(normAssetKey(asset.asset_name));
+  return Boolean(fixtureNum && assetNum && fixtureNum !== assetNum);
+}
+
 export function matchCalibrationAsset(fixture, assets = []) {
   if (!fixture || !assets.length) return null;
-  const nameKey = normAssetKey(fixture.fixture_name);
-  const serial = String(fixture.fixture_serial_number || "").trim().toLowerCase();
-  const tag = String(fixture.asset_tag || "").trim().toLowerCase();
 
-  const bySerial =
-    serial &&
-    assets.find((a) => String(a.serial_number || "").trim().toLowerCase() === serial);
-  if (bySerial) return bySerial;
-
-  const byTag =
-    tag && assets.find((a) => String(a.asset_tag || "").trim().toLowerCase() === tag);
-  if (byTag) return byTag;
-
-  const byName = assets.find((a) => normAssetKey(a.asset_name) === nameKey);
+  const byName = uniqueAsset(assets, (asset) => calibrationNamesMatch(fixture.fixture_name, asset.asset_name));
   if (byName) return byName;
 
-  // Soft match: asset name contains the trailing number (e.g. KEYSIGHT 3070 01 ↔ Keysight_3070_01)
-  return (
-    assets.find((a) => {
-      const ak = normAssetKey(a.asset_name);
-      return ak && nameKey && (ak === nameKey || ak.includes(nameKey) || nameKey.includes(ak));
-    }) || null
-  );
+  const serial = String(fixture.fixture_serial_number || "").trim().toLowerCase();
+  if (serial) {
+    const bySerial = uniqueAsset(
+      assets,
+      (asset) => String(asset.serial_number || "").trim().toLowerCase() === serial
+    );
+    if (bySerial && !numbersDisagree(fixture, bySerial)) return bySerial;
+  }
+
+  return null;
 }

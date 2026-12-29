@@ -4,9 +4,10 @@ import { isViewerUser } from "../utils/auth";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
 import { siblingFixtureAreas } from "../utils/testAreas";
 import { navigateFrom } from "../utils/navigation";
+import { textMatchesSearch } from "../utils/searchText";
 
 const MIN_SEARCH_LENGTH = 2;
-const MAX_RESULTS = 50;
+const MAX_RESULTS = 500;
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -101,20 +102,17 @@ export default function DashboardItemSearch({ inventory = [] }) {
 
       if (!hasText) return true;
 
-      const name = (item.item_name || "").toLowerCase();
-      const part = (item.item_part_number || "").toLowerCase();
-      const desc = (item.item_description || "").toLowerCase();
-      const project = (item.project_name || "").toLowerCase();
-      const testArea = (item.test_area || "").toLowerCase();
-      const manufacturer = (item.item_manufacturer || "").toLowerCase();
-
-      return (
-        name.includes(q) ||
-        part.includes(q) ||
-        desc.includes(q) ||
-        project.includes(q) ||
-        testArea.includes(q) ||
-        manufacturer.includes(q)
+      return textMatchesSearch(
+        [
+          item.item_name,
+          item.item_part_number,
+          item.item_description,
+          item.project_name,
+          item.test_area,
+          item.item_manufacturer,
+          item.item_family,
+        ],
+        query
       );
     });
 

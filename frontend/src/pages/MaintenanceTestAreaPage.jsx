@@ -4,7 +4,7 @@ import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import PMStatusLine from "../components/maintenance/PMStatusLine";
 import { FIXTURE_MAINTENANCE_TITLE, MAINTENANCE_PROJECTS_URL, fixtureListUrl } from "../components/maintenance/links";
-import { pmTypesForArea } from "../components/maintenance/pmTypes";
+import { compliancePmTypesForArea } from "../components/maintenance/pmTypes";
 import { getMaintenanceTestAreas, soleTestAreaForProject } from "../utils/testAreas";
 
 function emptyCounts() {
@@ -81,7 +81,7 @@ export default function MaintenanceTestAreaPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {testAreas.map((area) => {
             const counts = byArea[area] || emptyCounts();
-            const hasPM = pmTypesForArea(area, project).length > 0;
+            const hasPM = compliancePmTypesForArea(area, project).length > 0;
             const overdue = counts.overdue || 0;
             return (
               <div

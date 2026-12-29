@@ -15,6 +15,7 @@ import {
   serverStatusLabel,
   serversListUrl,
 } from "../utils/servers";
+import { textMatchesSearch } from "../utils/searchText";
 
 export default function ServersInventoryPage() {
   const navigate = useNavigate();
@@ -57,7 +58,7 @@ export default function ServersInventoryPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return servers;
-    return servers.filter((s) => serverSearchBlob(s).includes(q));
+    return servers.filter((s) => textMatchesSearch([serverSearchBlob(s)], search));
   }, [servers, search]);
 
   const handleDownload = () => {

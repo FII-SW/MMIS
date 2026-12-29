@@ -3,11 +3,11 @@ import API from "../../api";
 import { pmTypeLabel } from "../maintenance/pmTypes";
 import { apiErrorMessage } from "../../utils/apiError";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SMALL, CARD, FIELD, Label, Notice } from "./ui";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 const ROWS_PER_PAGE = 50;
 
 const CADENCE_OPTIONS = [
-  { value: "weekly", label: "Weekly", hint: "Every week — use when production is fast" },
   { value: "biweekly", label: "Biweekly", hint: "Every 2 weeks" },
   { value: "monthly", label: "Monthly", hint: "Calendar monthly" },
   { value: "default", label: "Default (family)", hint: "Clear override — use test-area checklist" },
@@ -19,7 +19,7 @@ const naturalCompare = (a, b) =>
 function cadenceLabel(fixture) {
   const override = fixture.pm_cadence_override;
   if (override) return pmTypeLabel(override);
-  const defaults = fixture.pm_types_default || [];
+  const defaults = (fixture.pm_types || fixture.pm_types_default || []).filter((type) => type !== "weekly");
   if (!defaults.length) return "No PM";
   return defaults.map(pmTypeLabel).join(" + ");
 }
@@ -34,7 +34,7 @@ export default function PmCadenceTab() {
   const [search, setSearch] = useState("");
   const [filterCadence, setFilterCadence] = useState("all");
   const [selected, setSelected] = useState(() => new Set());
-  const [cadence, setCadence] = useState("weekly");
+  const [cadence, setCadence] = useState("biweekly");
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -81,13 +81,11 @@ export default function PmCadenceTab() {
       if (filterCadence === "overridden" && !f.pm_cadence_override) return false;
       if (filterCadence === "default" && f.pm_cadence_override) return false;
       if (["weekly", "biweekly", "monthly"].includes(filterCadence)) {
-        const active = f.pm_cadence_override || (f.pm_types_default || [])[0];
+        const active = f.pm_cadence_override === "weekly" ? (f.pm_types || [])[0] : f.pm_cadence_override || (f.pm_types || [])[0];
         if (active !== filterCadence && !(f.pm_types || []).includes(filterCadence)) return false;
       }
       if (!q) return true;
-      return [f.fixture_name, f.asset_tag, f.production_line, f.category]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q));
+      return fixtureMatchesSearch(f, search);
     });
   }, [fixtures, project, testArea, filterCadence, search]);
 
@@ -135,8 +133,8 @@ export default function PmCadenceTab() {
       <div className={CARD}>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">PM Cadence</h2>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          When production is running fast and machines need PM more often, Super Admin can switch
-          fixtures from Monthly to Weekly (or Biweekly). Clear the override to return to the
+          Overdue follows Biweekly and Monthly. Weekly PM can still be recorded and does not count as overdue.
+          Super Admin can switch a fixture to Biweekly or Monthly. Clear the override to return to the
           test-area default.
         </p>
       </div>
@@ -196,7 +194,6 @@ export default function PmCadenceTab() {
               <option value="all">All cadences</option>
               <option value="overridden">Overrides only</option>
               <option value="default">Family default only</option>
-              <option value="weekly">Weekly active</option>
               <option value="biweekly">Biweekly active</option>
               <option value="monthly">Monthly active</option>
             </select>
@@ -338,7 +335,7 @@ export default function PmCadenceTab() {
                         <div className="text-xs text-gray-400">{fx.test_area}</div>
                       </td>
                       <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-                        {(fx.pm_types_default || []).map(pmTypeLabel).join(" + ") || "—"}
+                        {(fx.pm_types || []).map(pmTypeLabel).join(" + ") || "—"}
                       </td>
                       <td className="px-3 py-2">
                         <span

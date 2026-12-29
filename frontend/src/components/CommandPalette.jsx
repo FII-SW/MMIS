@@ -5,6 +5,7 @@ import { openLinkedApp } from "../config/linkedApps";
 import useLinkedApps from "../hooks/useLinkedApps";
 import { decodeToken, hasAdminAccess, isSuperAdminRole, isViewerRole } from "../utils/auth";
 import { celebrate } from "../utils/celebrate";
+import { searchKey, textMatchesSearch } from "../utils/searchText";
 
 const RECENT_KEY = "mmis_command_recent";
 
@@ -31,13 +32,12 @@ function pushRecent(id) {
 }
 
 function scoreMatch(query, text) {
-  const q = query.trim().toLowerCase();
-  const t = (text || "").toLowerCase();
+  const q = searchKey(query);
+  const t = searchKey(text);
   if (!q) return 1;
   if (t.startsWith(q)) return 100 - t.length * 0.01;
   if (t.includes(q)) return 60 - t.indexOf(q) * 0.1;
-  const parts = q.split(/\s+/).filter(Boolean);
-  if (parts.every((p) => t.includes(p))) return 40;
+  if (textMatchesSearch([text], query)) return 40;
   return 0;
 }
 

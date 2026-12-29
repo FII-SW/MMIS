@@ -298,8 +298,11 @@ def list_audit(
     if action:
         query = query.filter(log.action == action)
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        query = query.filter(or_(log.summary.ilike(pattern), models.Employee.employee_name.ilike(pattern)))
+        from ..utils.text_search import columns_match_query
+
+        match = columns_match_query(q, log.summary, models.Employee.employee_name)
+        if match is not None:
+            query = query.filter(match)
 
     total = query.count()
     rows = query.order_by(log.created_at.desc(), log.audit_id.desc()).offset(offset).limit(limit).all()

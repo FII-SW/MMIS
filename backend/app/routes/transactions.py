@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from .. import crud, schemas, models
 from ..database import get_db
 from ..utils.auth_deps import employee_id_from_token, require_editor
+from ..utils.plant_time import isoformat_utc
 from ..utils.remarks import clean_remarks
 from ..utils.roles import is_admin
 
@@ -93,7 +94,7 @@ def get_all(
             "transaction_id": row[0],
             "transaction_type": row[1],
             "quantity_used": row[2],
-            "created_at": row[3],
+            "created_at": isoformat_utc(row[3]),
             "item_name": row[4],
             "item_part_number": row[5],
             "item_description": row[6],
@@ -171,7 +172,7 @@ def get_transaction(transaction_id: int, db: Session = Depends(get_db)):
         "employee_id": tx.employee_id,
         "transaction_type": tx.transaction_type,
         "quantity_used": tx.quantity_used,
-        "created_at": tx.created_at,
+        "created_at": isoformat_utc(tx.created_at),
         "remarks": tx.remarks,
         "test_area": tx.test_area,
         "project_name": tx.project_name,

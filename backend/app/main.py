@@ -481,6 +481,7 @@ os.makedirs(uploads_dir, exist_ok=True)
 os.makedirs(os.path.join(backend_dir, "uploads", "board_test_screenshots"), exist_ok=True)
 documents_upload_dir = os.path.join(backend_dir, "uploads", "project_documents")
 os.makedirs(documents_upload_dir, exist_ok=True)
+os.makedirs(os.path.join(backend_dir, "uploads", "tickets"), exist_ok=True)
 
 # Mount static files directory for serving images
 uploads_base_dir = os.path.join(backend_dir, "uploads")

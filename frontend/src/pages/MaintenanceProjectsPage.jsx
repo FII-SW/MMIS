@@ -8,6 +8,7 @@ import { FIXTURE_MAINTENANCE_TITLE, fixtureListUrl, testAreaUrl } from "../compo
 import { getProjects } from "../utils/projects";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
 import { soleTestAreaForProject } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 const COUNT_FIELDS = ["fixtures", "overdue", "due_soon", "never", "ok", "paused", "on_hold", "development"];
 
@@ -49,8 +50,7 @@ export default function MaintenanceProjectsPage() {
     return counts;
   }, [locations]);
 
-  const q = search.trim().toLowerCase();
-  const filteredProjects = projects.filter((project) => project.toLowerCase().includes(q));
+  const filteredProjects = projects.filter((project) => textMatchesSearch([project], search));
 
   const openProject = (project) => {
     const soleArea = soleTestAreaForProject(project);

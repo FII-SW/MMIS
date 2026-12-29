@@ -42,27 +42,31 @@ def list_servers(
     if status and status.strip():
         query = query.filter(models.Server.status == status.strip().lower())
     if q and q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(
-            or_(
-                models.Server.server_model.ilike(like),
-                models.Server.serial_number.ilike(like),
-                models.Server.mac_address.ilike(like),
-                models.Server.os_type.ilike(like),
-                models.Server.os_version.ilike(like),
-                models.Server.line.ilike(like),
-                models.Server.cpu.ilike(like),
-                models.Server.memory.ilike(like),
-                models.Server.storage.ilike(like),
-                models.Server.status.ilike(like),
-                models.Server.server_ip.ilike(like),
-                models.Server.zpe_switch.ilike(like),
-                models.Server.network_switch.ilike(like),
-                models.Server.arista_switch.ilike(like),
-                models.Server.ups.ilike(like),
-                models.Server.notes.ilike(like),
-            )
+        from ..utils.text_search import columns_match_query
+
+        match = columns_match_query(
+            q,
+            models.Server.server_model,
+            models.Server.serial_number,
+            models.Server.mac_address,
+            models.Server.os_type,
+            models.Server.os_version,
+            models.Server.line,
+            models.Server.cpu,
+            models.Server.memory,
+            models.Server.storage,
+            models.Server.status,
+            models.Server.server_ip,
+            models.Server.zpe_switch,
+            models.Server.network_switch,
+            models.Server.arista_switch,
+            models.Server.ups,
+            models.Server.notes,
+            models.Server.project_name,
+            models.Server.test_area,
         )
+        if match is not None:
+            query = query.filter(match)
     return (
         query.order_by(
             models.Server.project_name,

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import API from "../../api";
 import { apiErrorMessage } from "../../utils/apiError";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SMALL, CARD, FIELD, Label, Notice, RoleBadge } from "./ui";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
+import { textMatchesSearch } from "../../utils/searchText";
 
 const ROWS_PER_PAGE = 50;
 
@@ -44,9 +46,7 @@ export function PersonPicker({ users, value, onChange }) {
     const q = query.trim().toLowerCase();
     const list = q
       ? users.filter((user) =>
-          [user.employee_username, user.employee_designation, user.role_label]
-            .filter(Boolean)
-            .some((text) => text.toLowerCase().includes(q))
+          textMatchesSearch([user.employee_username, user.employee_designation, user.role_label, user.employee_name], query)
         )
       : users;
     return [...list].sort((a, b) => naturalCompare(a.employee_username, b.employee_username));
@@ -264,9 +264,7 @@ export default function AssignmentsTab() {
       if (!["all", "unassigned", "assigned"].includes(assigneeFilter) && String(f.pm_assigned_employee_id) !== assigneeFilter)
         return false;
       if (!q) return true;
-      return [f.fixture_name, f.asset_tag, f.fixture_serial_number, f.production_line, f.pm_assigned_to]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q));
+      return fixtureMatchesSearch({ ...f, description: f.pm_assigned_to }, search);
     });
   }, [scope, assigneeFilter, search]);
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 /**
  * Sticky floor tray for multi-item requests.
@@ -41,11 +42,7 @@ export default function RequestTray({
   const filteredFixtures = useMemo(() => {
     const q = fixtureSearch.trim().toLowerCase();
     if (!q) return fixtures;
-    return fixtures.filter(
-      (fx) =>
-        (fx.fixture_name || "").toLowerCase().includes(q) ||
-        (fx.test_area || "").toLowerCase().includes(q)
-    );
+    return fixtures.filter((fx) => fixtureMatchesSearch(fx, fixtureSearch));
   }, [fixtures, fixtureSearch]);
 
   const selectedName =
@@ -210,11 +207,11 @@ export default function RequestTray({
                       className="mb-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
                       autoFocus={!fixtureId}
                     />
-                    <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-600">
+                    <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-600">
                       {filteredFixtures.length === 0 ? (
                         <p className="px-2 py-2 text-xs text-slate-400">No matches</p>
                       ) : (
-                        filteredFixtures.slice(0, 40).map((fx) => (
+                        filteredFixtures.map((fx) => (
                           <button
                             key={fx.fixture_id}
                             type="button"

@@ -1,3 +1,5 @@
+import { fixtureMatchesSearch } from "./fixtureSearch.js";
+
 export const CAL_STATUS_META = {
   ok: { label: "In calibration", tone: "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300", dot: "bg-green-500" },
   due_soon: { label: "Due soon", tone: "border-yellow-200 bg-yellow-50 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300", dot: "bg-yellow-500" },
@@ -60,8 +62,6 @@ export function filterCalibrationAssets(assets, { search = "", status = "all", p
     if (status !== "all" && a.status !== status) return false;
     if (project && a.project_name !== project) return false;
     if (!q) return true;
-    return [a.asset_name, a.asset_tag, a.serial_number, a.model, a.description, a.project_name]
-      .filter(Boolean)
-      .some((v) => String(v).toLowerCase().includes(q));
+    return fixtureMatchesSearch(a, search);
   });
 }

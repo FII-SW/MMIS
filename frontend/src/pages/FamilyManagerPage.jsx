@@ -7,6 +7,7 @@ import PageLoadingState from "../components/PageLoadingState";
 import { apiErrorMessage } from "../utils/apiError";
 import { cleanFamily } from "../utils/family";
 import { navigateFrom, smartBack } from "../utils/navigation";
+import { textMatchesSearch } from "../utils/searchText";
 
 const FIELD =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-gray-600 dark:bg-gray-900 dark:text-white";
@@ -78,7 +79,7 @@ export default function FamilyManagerPage() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (data?.families || []).filter(
-      (f) => !q || f.name.toLowerCase().includes(q) || f.part_numbers.some((pn) => pn.toLowerCase().includes(q))
+      (f) => !q || textMatchesSearch([f.name, ...(f.part_numbers || [])], search)
     );
   }, [data, search]);
 

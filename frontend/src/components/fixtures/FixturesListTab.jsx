@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import API from "../../api";
 import { apiErrorMessage } from "../../utils/apiError";
 import { fixtureDetailUrl } from "../maintenance/links";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 const naturalCompare = (a, b) =>
   String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
@@ -54,16 +55,7 @@ export default function FixturesListTab({
         if (projectFilter !== "all" && fx.project_name !== projectFilter) return false;
         if (areaFilter !== "all" && fx.test_area !== areaFilter) return false;
         if (!q) return true;
-        return [
-          fx.fixture_name,
-          fx.project_name,
-          fx.test_area,
-          fx.category,
-          fx.asset_tag,
-          fx.fixture_serial_number,
-          fx.manufacturer,
-          fx.production_line,
-        ].some((v) => String(v || "").toLowerCase().includes(q));
+        return fixtureMatchesSearch(fx, search);
       })
       .sort((a, b) => naturalCompare(a.fixture_name || "", b.fixture_name || ""));
   }, [fixtures, search, projectFilter, areaFilter]);

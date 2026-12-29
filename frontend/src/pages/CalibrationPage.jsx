@@ -186,7 +186,7 @@ export default function CalibrationPage() {
 
       <div className="mx-auto max-w-6xl space-y-4 px-3 pb-8 sm:px-6">
         <p className="text-center text-sm text-gray-600 dark:text-gray-400">
-          Calibration every 6 months · pass / fail · vendor or internal · full history kept
+          Calibration every 6 months · pass / fail · vendor or internal · full history kept. Every Keysight system is listed here automatically.
         </p>
 
         {error && (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import API from "../../api";
 import PMIssuesList from "./PMIssuesList";
 import useStickyState from "./useStickyState";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 const STATUS_OPTIONS = [
   { id: "open", label: "Open" },
@@ -37,8 +38,15 @@ export default function MaintenanceIssuesTab({ onCountChange }) {
     const q = search.trim().toLowerCase();
     if (!q) return issues;
     return issues.filter((issue) =>
-      [issue.fixture_name, issue.task, issue.project_name, issue.test_area, issue.production_line, issue.found_by].some(
-        (value) => (value || "").toLowerCase().includes(q)
+      fixtureMatchesSearch(
+        {
+          fixture_name: issue.fixture_name,
+          project_name: issue.project_name,
+          test_area: issue.test_area,
+          production_line: issue.production_line,
+          description: `${issue.task || ""} ${issue.found_by || ""}`,
+        },
+        search
       )
     );
   }, [issues, search]);

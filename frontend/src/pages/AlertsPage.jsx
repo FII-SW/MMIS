@@ -9,6 +9,7 @@ import { apiErrorMessage } from "../utils/apiError";
 import { getTokenSession, hasAdminAccess } from "../utils/auth";
 import { getProjects } from "../utils/projects";
 import { getTestAreas } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 const PR_STATUS_OPTIONS = [
   { value: "open", label: "Open" },
@@ -103,10 +104,10 @@ export default function AlertsPage() {
   const uniqueTestAreas = getTestAreas(allLowStockItems.map((item) => item.test_area));
 
   const filteredProjects = uniqueProjects.filter((project) =>
-    project.toLowerCase().includes(projectSearch.toLowerCase())
+    textMatchesSearch([project], projectSearch)
   );
   const filteredTestAreas = uniqueTestAreas.filter((area) =>
-    area.toLowerCase().includes(testAreaSearch.toLowerCase())
+    textMatchesSearch([area], testAreaSearch)
   );
 
   useEffect(() => {

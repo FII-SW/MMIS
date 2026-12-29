@@ -113,6 +113,12 @@ def run_overdue_alerts():
     _run_once("pm_overdue_alert", date.today().isoformat(), send_overdue_alerts)
 
 
+def run_overdue_ticket_alerts():
+    from .ticket_jobs import send_overdue_ticket_alerts
+
+    _run_once("ticket_overdue_alert", date.today().isoformat(), send_overdue_ticket_alerts)
+
+
 def start_scheduler():
     """
     Start the scheduler with the daily low stock notification job.
@@ -140,6 +146,14 @@ def start_scheduler():
             trigger=CronTrigger(hour=7, minute=30),
             id="daily_pm_overdue_alert",
             name="Daily overdue PM alert to admins",
+            replace_existing=True,
+            misfire_grace_time=3 * 3600,
+        )
+        scheduler.add_job(
+            run_overdue_ticket_alerts,
+            trigger=CronTrigger(hour=7, minute=45),
+            id="daily_ticket_overdue_alert",
+            name="Daily overdue ticket reminder",
             replace_existing=True,
             misfire_grace_time=3 * 3600,
         )

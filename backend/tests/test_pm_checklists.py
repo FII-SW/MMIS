@@ -5,6 +5,7 @@ Run from backend/: python -m unittest tests.test_pm_checklists -v
 import unittest
 
 from app.utils.pm_checklists import (
+    compliance_pm_types,
     get_checklist,
     get_pm_types,
     is_bsi_test_area,
@@ -19,6 +20,7 @@ class TestPMChecklists(unittest.TestCase):
         for area in ("FBT_Mobo", "FBT_Agora"):
             self.assertTrue(is_fbt_test_area(area))
             self.assertEqual(get_pm_types(area), ["weekly", "biweekly"])
+            self.assertEqual(compliance_pm_types(area), ["biweekly"])
         for area in ("ICT_Mobo", "ICT_Agora"):
             self.assertTrue(is_ict_test_area(area))
             self.assertEqual(get_pm_types(area, "Bondi Beach"), ["monthly"])
@@ -29,6 +31,7 @@ class TestPMChecklists(unittest.TestCase):
         for area in ("BSI_Mobo", "BSI_Zebra", "BSI"):
             self.assertTrue(is_bsi_test_area(area))
             self.assertEqual(get_pm_types(area), ["weekly", "biweekly", "monthly"])
+            self.assertEqual(compliance_pm_types(area), ["biweekly", "monthly"])
         for area in ("TOOLS", None, ""):
             self.assertEqual(get_pm_types(area), [])
             self.assertIsNone(get_checklist("weekly", area))

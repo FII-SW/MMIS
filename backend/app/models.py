@@ -1,7 +1,13 @@
 
 # Import necessary SQLAlchemy components for defining database tables and relationships
+from datetime import datetime, timezone
+
 from sqlalchemy import BigInteger, Column, Integer, String, Text, ForeignKey, DateTime, CheckConstraint, Date, Boolean
 from sqlalchemy.sql import func        # For automatic timestamps (e.g., created_at)
+
+
+def _utc_now():
+    return datetime.now(timezone.utc)
 from sqlalchemy.orm import relationship      # For defining relationships between tables
 from .database import Base   # Import the Base class from database.py
 
@@ -113,7 +119,7 @@ class Transaction(Base):
     remarks = Column(Text)
     test_area = Column(String(20))
     project_name = Column(String(100))
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(DateTime(timezone=True), default=_utc_now, server_default=func.now())
     # Set when the part was taken from stock while recording a PM
     pm_id = Column(Integer, ForeignKey("fixture_pm_records.pm_id"), nullable=True, index=True)
 
@@ -412,3 +418,18 @@ class TicketPointEvent(Base):
     points = Column(Integer, nullable=False)
     reason = Column(String(200), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class TicketFile(Base):
+    """Proof attached to a ticket: screenshot, photo, PDF, or log."""
+
+    __tablename__ = "ticket_files"
+
+    file_id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.ticket_id"), nullable=False, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+    filename = Column(String(255), nullable=False)
+    stored_name = Column(String(255), nullable=False, unique=True)
+    content_type = Column(String(100), nullable=True)
+    file_size = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

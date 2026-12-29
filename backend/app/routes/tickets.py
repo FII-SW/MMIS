@@ -1,8 +1,12 @@
 """Tickets, assignment, point KPI, and simple analysis."""
+import re
+import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -276,6 +280,7 @@ def list_tickets(
     ticket_type: str | None = None,
     priority: str | None = None,
     mine: bool = False,
+    fixture_id: int | None = None,
     q: str | None = Query(None),
     db: Session = Depends(get_db),
 ):
@@ -299,9 +304,30 @@ def list_tickets(
             (models.Ticket.assigned_to_employee_id == employee_id)
             | (models.Ticket.opened_by_employee_id == employee_id)
         )
+    if fixture_id:
+        query = query.filter(models.Ticket.fixture_id == fixture_id)
     if q and q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(models.Ticket.title.ilike(like) | models.Ticket.description.ilike(like))
+        text = q.strip()
+        from ..utils.fixture_search import fixture_search_filter
+        from ..utils.text_search import columns_match_query
+
+        clauses = []
+        text_match = columns_match_query(text, models.Ticket.title, models.Ticket.description)
+        if text_match is not None:
+            clauses.append(text_match)
+        number = text[2:] if text.lower().startswith("t-") else text
+        if number.isdigit():
+            clauses.append(models.Ticket.ticket_id == int(number))
+        fixture_match = fixture_search_filter(text, models.Fixture)
+        if fixture_match is not None:
+            fixture_ids = [
+                row.fixture_id
+                for row in db.query(models.Fixture.fixture_id).filter(fixture_match).all()
+            ]
+            if fixture_ids:
+                clauses.append(models.Ticket.fixture_id.in_(fixture_ids))
+        if clauses:
+            query = query.filter(or_(*clauses))
     tickets = query.order_by(models.Ticket.created_at.desc()).limit(500).all()
     people = _people_for(db, tickets)
     fixtures = _fixture_names(db, tickets)
@@ -334,10 +360,15 @@ def create_ticket(request: Request, data: dict, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="Assignee not found")
 
     fixture_id = data.get("fixture_id") or None
+    fixture = None
     if fixture_id:
         fixture_id = int(fixture_id)
-        if not db.query(models.Fixture).filter(models.Fixture.fixture_id == fixture_id).first():
+        fixture = db.query(models.Fixture).filter(models.Fixture.fixture_id == fixture_id).first()
+        if not fixture:
             raise HTTPException(status_code=400, detail="Fixture not found")
+
+    project_name = str(data.get("project_name") or "").strip() or (fixture.project_name if fixture else None)
+    test_area = str(data.get("test_area") or "").strip() or (fixture.test_area if fixture else None)
 
     ticket = models.Ticket(
         title=title[:200],
@@ -345,8 +376,8 @@ def create_ticket(request: Request, data: dict, db: Session = Depends(get_db)):
         ticket_type=ticket_type,
         priority=priority,
         status="open",
-        project_name=str(data.get("project_name") or "").strip() or None,
-        test_area=str(data.get("test_area") or "").strip() or None,
+        project_name=project_name,
+        test_area=test_area,
         fixture_id=fixture_id,
         opened_by_employee_id=employee_id,
         assigned_to_employee_id=assigned_to,
@@ -511,6 +542,18 @@ def ticket_analysis(request: Request, db: Session = Depends(get_db)):
     }
 
 
+@router.get("/files/{file_id}")
+def download_ticket_file(file_id: int, request: Request, db: Session = Depends(get_db)):
+    get_current_user(request)
+    row = db.query(models.TicketFile).filter(models.TicketFile.file_id == file_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Proof file not found")
+    path = _ticket_upload_dir() / row.stored_name
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Proof file is missing")
+    return FileResponse(path, filename=row.filename, media_type=row.content_type or "application/octet-stream")
+
+
 @router.get("/{ticket_id}")
 def get_ticket(ticket_id: int, request: Request, db: Session = Depends(get_db)):
     get_current_user(request)
@@ -587,7 +630,75 @@ def get_ticket(ticket_id: int, request: Request, db: Session = Depends(get_db)):
         {"points": row.points, "reason": row.reason, "employee_id": row.employee_id, "created_at": row.created_at}
         for row in points
     ]
+    files = (
+        db.query(models.TicketFile)
+        .filter(models.TicketFile.ticket_id == ticket_id)
+        .order_by(models.TicketFile.created_at)
+        .all()
+    )
+    payload["files"] = [
+        {
+            "file_id": row.file_id,
+            "filename": row.filename,
+            "content_type": row.content_type,
+            "file_size": row.file_size,
+            "created_at": row.created_at,
+        }
+        for row in files
+    ]
     return payload
+
+
+ALLOWED_PROOF_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".csv", ".log", ".xlsx", ".docx"}
+MAX_PROOF_BYTES = 15 * 1024 * 1024
+
+
+def _ticket_upload_dir() -> Path:
+    path = Path(__file__).resolve().parents[2] / "uploads" / "tickets"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@router.post("/{ticket_id}/files")
+async def upload_ticket_files(
+    ticket_id: int,
+    request: Request,
+    files: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+):
+    user = get_current_user(request)
+    employee_id = employee_id_from_token(user)
+    ticket = _ticket_or_404(db, ticket_id)
+    saved = 0
+    for upload in files:
+        if not upload or not upload.filename:
+            continue
+        ext = Path(upload.filename).suffix.lower()
+        if ext not in ALLOWED_PROOF_EXT:
+            raise HTTPException(status_code=400, detail=f"{upload.filename} is not an allowed proof file")
+        content = await upload.read()
+        if len(content) > MAX_PROOF_BYTES:
+            raise HTTPException(status_code=400, detail=f"{upload.filename} is larger than 15 MB")
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(upload.filename).name)[:120] or f"proof{ext}"
+        stored = f"{uuid.uuid4().hex[:12]}_{safe}"
+        (_ticket_upload_dir() / stored).write_bytes(content)
+        db.add(
+            models.TicketFile(
+                ticket_id=ticket_id,
+                employee_id=employee_id,
+                filename=Path(upload.filename).name[:255],
+                stored_name=stored,
+                content_type=upload.content_type,
+                file_size=len(content),
+            )
+        )
+        saved += 1
+    if not saved:
+        raise HTTPException(status_code=400, detail="Choose a proof file to attach")
+    _add_event(db, ticket_id, employee_id, "proof", f"Attached {saved} proof file(s)")
+    ticket.updated_at = _now()
+    db.commit()
+    return get_ticket(ticket_id, request, db)
 
 
 @router.post("/{ticket_id}/comments")
@@ -717,7 +828,19 @@ def update_ticket(ticket_id: int, request: Request, data: dict, db: Session = De
                     raise HTTPException(status_code=403, detail="Only the opener or an admin can cancel a ticket")
                 if previous in ("resolved", "closed"):
                     raise HTTPException(status_code=400, detail="A resolved ticket cannot be cancelled")
+                reason = str(data.get("cancel_note") or data.get("comment") or "").strip()
+                if len(reason) < 3:
+                    raise HTTPException(status_code=400, detail="Write why this ticket is being cancelled")
+                _add_comment(db, ticket.ticket_id, employee_id, reason, "cancel")
                 _add_event(db, ticket.ticket_id, employee_id, "cancelled", "Cancelled the ticket")
+            if status == "open" and previous == "cancelled":
+                if not (admin or opener):
+                    raise HTTPException(status_code=403, detail="Only the opener or an admin can reopen a cancelled ticket")
+                reason = str(data.get("reopen_note") or data.get("comment") or "").strip()
+                if len(reason) < 3:
+                    raise HTTPException(status_code=400, detail="Write why this ticket is being reopened")
+                _add_comment(db, ticket.ticket_id, employee_id, reason, "reopen")
+                _add_event(db, ticket.ticket_id, employee_id, "reopened", "Reopened the cancelled ticket")
             if status in ("open", "in_progress") and previous in ("resolved", "closed"):
                 if not (admin or opener):
                     raise HTTPException(status_code=403, detail="Only the opener or an admin can reopen a ticket")

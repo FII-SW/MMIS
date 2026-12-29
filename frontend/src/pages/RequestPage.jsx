@@ -12,6 +12,7 @@ import { isIcProgrammingProject } from "../utils/icProgramming";
 import { siblingFixtureAreas, soleTestAreaForProject, usesProjectFixtures } from "../utils/testAreas";
 import { requestProjectStep } from "../utils/pagePath";
 import { celebrate } from "../utils/celebrate";
+import { textMatchesSearch } from "../utils/searchText";
 
 function trayStorageKey(project, testArea) {
   return `mmis:request-tray:${project || ""}|${testArea || ""}`;
@@ -178,10 +179,10 @@ export default function RequestPage() {
     return items.filter((item) => {
       if (familyFilter && item.item_family !== familyFilter) return false;
       if (!q) return true;
-      const name = item?.item_name?.toLowerCase() || "";
-      const part = (item?.item_part_number || "").toLowerCase();
-      const family = (item?.item_family || "").toLowerCase();
-      return name.includes(q) || part.includes(q) || family.includes(q);
+      return textMatchesSearch(
+        [item?.item_name, item?.item_part_number, item?.item_family, item?.item_description],
+        searchInput
+      );
     });
   }, [items, searchInput, familyFilter]);
 

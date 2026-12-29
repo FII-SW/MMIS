@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import API from "../../api";
 import { apiErrorMessage } from "../../utils/apiError";
 import { PersonPicker } from "./AssignmentsTab";
+import { textMatchesSearch } from "../../utils/searchText";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SMALL, CARD, FIELD, Label, Notice, RoleBadge } from "./ui";
 
 function Tile({ label, value, sub, tone = "text-gray-900 dark:text-gray-100" }) {
@@ -116,9 +117,10 @@ export default function WorkloadTab() {
     return people.filter((p) => {
       if (onlyAssigned && !p.fixtures) return false;
       if (!q) return true;
-      return [p.employee_name, p.employee_username, p.employee_designation, p.employee_shift, ...p.areas]
-        .filter(Boolean)
-        .some((v) => v.toLowerCase().includes(q));
+      return textMatchesSearch(
+        [p.employee_name, p.employee_username, p.employee_designation, p.employee_shift, ...(p.areas || [])],
+        search
+      );
     });
   }, [people, search, onlyAssigned]);
 

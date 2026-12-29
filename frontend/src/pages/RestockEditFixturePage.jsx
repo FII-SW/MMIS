@@ -13,6 +13,7 @@ import FixtureDescriptorFields from "../components/FixtureDescriptorFields";
 import FixtureLifecycleFields from "../components/maintenance/FixtureLifecycleFields";
 import { apiErrorMessage } from "../utils/apiError";
 import { isOnHold } from "../utils/fixtureLifecycle";
+import { textMatchesSearch } from "../utils/searchText";
 import { testAreasForProject } from "../utils/testAreas";
 import {
   categoryRequiredForTestArea,
@@ -58,7 +59,7 @@ export default function RestockEditFixturePage({
 
   const testAreas = testAreasForProject(formData.project_name);
   const filteredTestAreas = testAreas.filter((area) =>
-    area.toLowerCase().includes(testAreaSearch.toLowerCase())
+    textMatchesSearch([area], testAreaSearch)
   );
 
   // Load access level from token

@@ -6,7 +6,14 @@ export const PLANT_TIME_ZONE = "America/Chicago";
 
 function asDate(value) {
   if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  let text = String(value).trim();
+  // A timestamp with no zone is UTC from the API. Without the Z, the browser
+  // reads those clock numbers as local time and the Chicago stamp shifts.
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text) && !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(text)) {
+    text = `${text.replace(" ", "T")}Z`;
+  }
+  const date = new Date(text);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -50,7 +57,8 @@ export function formatDateTime(value) {
 }
 
 /**
- * Compact activity-style stamp with real CST/CDT label, e.g. "10/28/26 9:34 AM CDT".
+ * Activity stamp in Chicago time, labeled CT to match the floor clock.
+ * Example: "12/29/26 9:31 AM CT".
  */
 export function formatDateTimeCentral(value) {
   const date = asDate(value);
@@ -62,8 +70,6 @@ export function formatDateTimeCentral(value) {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZoneName: "short",
   });
-  const zone = parts.timeZoneName || "CT";
-  return `${parts.month}/${parts.day}/${parts.year} ${parts.hour}:${parts.minute} ${parts.dayPeriod} ${zone}`;
+  return `${parts.month}/${parts.day}/${parts.year} ${parts.hour}:${parts.minute} ${parts.dayPeriod} CT`;
 }

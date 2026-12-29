@@ -8,6 +8,7 @@ import PMStatusBadge from "./PMStatusBadge";
 import { formatDate } from "./formatDate";
 import { describeDue } from "./pmStatus";
 import { pmTypeLabel } from "./pmTypes";
+import { CAL_STATUS_META, describeCalDue } from "../../utils/calibration";
 
 const ACCENT_BORDER = {
   // Soft accent only — Weekly/Biweekly cells carry the detail (avoid a wall of red pills).
@@ -53,6 +54,27 @@ function PMDueLabel({ entry }) {
     return <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{label}</span>;
   }
   return <PMStatusBadge state={entry.state} label={label} />;
+}
+
+function CalibrationCell({ fixture, onOpen }) {
+  const asset = fixture.calibration;
+  const meta = CAL_STATUS_META[asset?.status] || CAL_STATUS_META.never;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(fixture, "calibration");
+      }}
+      title="Open calibration"
+      className="group flex flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left hover:bg-blue-50 dark:hover:bg-gray-700"
+    >
+      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.tone}`}>{meta.label}</span>
+      <span className="text-[11px] text-gray-500 dark:text-gray-400">
+        {asset ? describeCalDue(asset.days_until_due) : "Not linked yet"}
+      </span>
+    </button>
+  );
 }
 
 function PMCell({ entry, type, onRecord }) {
@@ -139,6 +161,7 @@ export default function FixturePMTable({
   selectedIds = null,
   onToggleSelect,
   onToggleSelectAll,
+  showCalibration = false,
 }) {
   const sortProps = { sortKey, sortDir, onSort };
   const selected = selectedIds || new Set();
@@ -178,6 +201,11 @@ export default function FixturePMTable({
                   {pmTypeLabel(type)}
                 </th>
               ))}
+              {showCalibration && (
+                <th scope="col" className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+                  Calibration
+                </th>
+              )}
               <th scope="col" className="px-3 py-3 w-20">
                 <span className="sr-only">Actions</span>
               </th>
@@ -250,6 +278,11 @@ export default function FixturePMTable({
                       <PMCell entry={pm.status?.[type]} type={type} onRecord={(t) => onOpen(fx, t)} />
                     </td>
                   ))}
+                  {showCalibration && (
+                    <td className="px-2 py-1.5 align-top">
+                      <CalibrationCell fixture={fx} onOpen={onOpen} />
+                    </td>
+                  )}
                   <td className="px-3 py-2.5 align-top text-right">
                     <button
                       type="button"
@@ -320,6 +353,12 @@ export default function FixturePMTable({
                       <PMCell entry={pm.status[type]} type={type} onRecord={(t) => onOpen(fx, t)} />
                     </div>
                   ))}
+                </div>
+              )}
+              {showCalibration && (
+                <div className="mt-2">
+                  <p className="px-1.5 text-[11px] font-semibold text-gray-600 dark:text-gray-300">Calibration</p>
+                  <CalibrationCell fixture={fx} onOpen={onOpen} />
                 </div>
               )}
             </li>

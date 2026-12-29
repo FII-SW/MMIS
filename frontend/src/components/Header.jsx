@@ -19,6 +19,7 @@ const NOTIFICATION_ICONS = {
   ticket_assigned: "🎫",
   ticket_updated: "🎫",
   ticket_comment: "💬",
+  ticket_overdue: "⏰",
   announcement: "📣",
   signup: "👤",
 };
@@ -31,6 +32,7 @@ const LINK_LABELS = {
   ticket_assigned: "Open ticket →",
   ticket_updated: "Open ticket →",
   ticket_comment: "Open ticket →",
+  ticket_overdue: "Open ticket →",
   signup: "Open Users →",
 };
 

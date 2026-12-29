@@ -9,6 +9,7 @@ import { getProjects } from "../utils/projects";
 import { DEFAULT_TEST_AREAS } from "../utils/testAreas";
 import { formatDateTimeCentral } from "../utils/datetime";
 import { LiveOpsClock } from "../components/DashboardMissionControl";
+import { textMatchesSearch } from "../utils/searchText";
 
 export default function ActivityPage() {
   const TRANSACTIONS_PER_PAGE = 20;
@@ -57,11 +58,11 @@ export default function ActivityPage() {
 
   // Filtered options for dropdowns
   const filteredProjects = uniqueProjects.filter(project =>
-    project.toLowerCase().includes(projectSearch.toLowerCase())
+    textMatchesSearch([project], projectSearch)
   );
 
   const filteredTestAreas = testAreas.filter(area =>
-    area.toLowerCase().includes(testAreaSearch.toLowerCase())
+    textMatchesSearch([area], testAreaSearch)
   );
 
   // Close dropdowns when clicking outside

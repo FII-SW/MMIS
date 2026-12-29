@@ -116,13 +116,18 @@ def list_documents(
     if doc_type and doc_type.lower() != "all":
         query = query.filter(models.ProjectDocument.file_type == doc_type.lower())
     if search:
-        like_query = f"%{search}%"
-        query = query.filter(
-            models.ProjectDocument.original_filename.ilike(like_query)
-            | models.ProjectDocument.project_name.ilike(like_query)
-            | models.ProjectDocument.remarks.ilike(like_query)
-            | models.Employee.employee_name.ilike(like_query)
+        from ..utils.text_search import columns_match_query
+
+        match = columns_match_query(
+            search,
+            models.ProjectDocument.original_filename,
+            models.ProjectDocument.project_name,
+            models.ProjectDocument.test_area,
+            models.ProjectDocument.remarks,
+            models.Employee.employee_name,
         )
+        if match is not None:
+            query = query.filter(match)
 
     rows = (
         query.order_by(

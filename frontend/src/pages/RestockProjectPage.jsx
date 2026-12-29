@@ -11,6 +11,7 @@ import { getProjects } from "../utils/projects";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
 import { normalizeProjectName } from "../utils/icProgramming";
 import { soleTestAreaForProject } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 export default function RestockProjectPage() {
   const navigate = useNavigate();
@@ -64,7 +65,7 @@ export default function RestockProjectPage() {
 
   // Filter projects based on search input
   const filteredProjects = projects.filter((project) =>
-    project.toLowerCase().includes(searchInput.toLowerCase().trim())
+    textMatchesSearch([project], searchInput)
   );
 
   const handleProjectClick = (project) => {

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import API from "../../api";
+import { textMatchesSearch } from "../../utils/searchText";
 
-const MAX_MATCHES = 8;
+const MAX_MATCHES = 40;
 
 export default function PMPartsPicker({ fixture, parts, onChange }) {
   const [inventory, setInventory] = useState([]);
@@ -30,11 +31,7 @@ export default function PMPartsPicker({ fixture, parts, onChange }) {
     const chosen = new Set(parts.map((p) => p.item_id));
     return inventory
       .filter((item) => !chosen.has(item.item_id))
-      .filter((item) =>
-        [item.item_name, item.item_part_number, item.item_description].some((value) =>
-          (value || "").toLowerCase().includes(q)
-        )
-      )
+      .filter((item) => textMatchesSearch([item.item_name, item.item_part_number, item.item_description, item.item_family], search))
       .slice(0, MAX_MATCHES);
   }, [inventory, parts, search]);
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sortCalibrationAssets, filterCalibrationAssets, describeCalDue, formatCalDate } from "../src/utils/calibration.js";
+import { matchCalibrationAsset } from "../src/utils/keysight.js";
 
 const assets = [
   { asset_name: "Scope B", status: "ok", days_until_due: 120, last_calibration_date: "2026-06-30", project_name: "Bondi", serial_number: "SN-2" },
@@ -43,4 +44,27 @@ test("due-date wording", () => {
   assert.equal(describeCalDue(0), "Due today");
   assert.equal(describeCalDue(1), "Due in 1 day");
   assert.equal(formatCalDate(null), "—");
+});
+
+test("Keysight 31 does not reuse Keysight 30 calibration", () => {
+  const assets = [
+    { asset_name: "Keysight_3070_30", asset_tag: "LINE 6", serial_number: "SN-30" },
+    { asset_name: "Keysight_3070_31", asset_tag: "LINE 6", serial_number: "SN-31" },
+    { asset_name: "Keysight_3070_03", asset_tag: "LINE 6", serial_number: "SN-03" },
+  ];
+  const fixture31 = {
+    fixture_name: "Keysight_3070_31",
+    asset_tag: "LINE 6",
+    fixture_serial_number: "",
+  };
+  assert.equal(matchCalibrationAsset(fixture31, assets).asset_name, "Keysight_3070_31");
+  assert.equal(
+    matchCalibrationAsset(fixture31, assets.filter((asset) => asset.asset_name !== "Keysight_3070_31")),
+    null
+  );
+  assert.equal(
+    matchCalibrationAsset({ fixture_name: "Keysight_3070_01" }, [{ asset_name: "KEYSIGHT 3070 1" }]).asset_name,
+    "KEYSIGHT 3070 1"
+  );
+  assert.equal(matchCalibrationAsset({ fixture_name: "Keysight_3070_10" }, [{ asset_name: "Keysight_3070_01" }]), null);
 });

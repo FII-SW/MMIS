@@ -7,6 +7,7 @@ import PageLoadingState from "../components/PageLoadingState";
 import { apiErrorMessage } from "../utils/apiError";
 import { hasAdminAccess, isViewerUser } from "../utils/auth";
 import { CAL_STATUS_META, describeCalDue, formatCalDate, todayIso } from "../utils/calibration";
+import { calibrationNamesMatch } from "../utils/keysight";
 import { blobErrorMessage, openProtectedFile } from "../utils/files";
 import { smartBack } from "../utils/navigation";
 
@@ -232,11 +233,13 @@ export default function CalibrationAssetPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [files, setFiles] = useState([]);
   const [readInfo, setReadInfo] = useState(null);
+  const [confirmSystem, setConfirmSystem] = useState(false);
 
   const onFilesPicked = async (event) => {
     const picked = [...(event.target.files || [])];
     setFiles(picked);
     setReadInfo(null);
+    setConfirmSystem(false);
     const pdf = picked.find((f) => f.name.toLowerCase().endsWith(".pdf"));
     if (!pdf || form.performed_by !== "vendor") return;
     try {
@@ -253,7 +256,14 @@ export default function CalibrationAssetPage() {
       }));
       const norm = (s) => String(s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
       const mismatch = data.serial_number && asset?.serial_number && norm(data.serial_number) !== norm(asset.serial_number);
-      setReadInfo({ ok: true, data, mismatch });
+      const unverified = !data.serial_number || !asset?.serial_number;
+      const nameMismatch = Boolean(
+        data.asset_id &&
+          asset?.asset_name &&
+          !calibrationNamesMatch(data.asset_id, asset.asset_name) &&
+          norm(data.asset_id) !== norm(asset.asset_name)
+      );
+      setReadInfo({ ok: true, data, mismatch, unverified, nameMismatch });
     } catch (err) {
       setReadInfo({ ok: false, message: apiErrorMessage(err, "Couldn't read this PDF. Enter the details manually.") });
     }
@@ -276,8 +286,14 @@ export default function CalibrationAssetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset_id]);
 
+  const needsSystemConfirm = Boolean(readInfo?.ok && (readInfo.mismatch || readInfo.unverified || readInfo.nameMismatch));
+
   const submit = async (e) => {
     e.preventDefault();
+    if (needsSystemConfirm && !confirmSystem) {
+      setError("Confirm that this certificate belongs to this system before saving.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -399,11 +415,28 @@ export default function CalibrationAssetPage() {
                 <label className={LABEL}>{internal ? "System-generated .txt file(s) (required)" : "Vendor certificate / report files"}</label>
                 <input required={internal} type="file" multiple accept={internal ? ".txt,.pdf,.png,.jpg,.jpeg" : undefined} onChange={onFilesPicked} className="block w-full text-sm" />
                 {readInfo?.ok && (
-                  <p className={`mt-2 rounded-lg border px-3 py-2 text-xs ${readInfo.mismatch ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200" : "border-green-300 bg-green-50 text-green-900 dark:border-green-700 dark:bg-green-900/20 dark:text-green-200"}`}>
-                    {readInfo.mismatch
-                      ? `Careful: this certificate is for serial ${readInfo.data.serial_number}, but ${asset.asset_name} is ${asset.serial_number}. Check you picked the right system.`
-                      : `Read from the PDF: calibrated ${formatCalDate(readInfo.data.calibration_date)}${readInfo.data.certificate_number ? ` · ${readInfo.data.certificate_number}` : ""}${readInfo.data.serial_number ? ` · S/N ${readInfo.data.serial_number}` : ""}. Review the fields below.`}
-                  </p>
+                  <div className={`mt-2 rounded-lg border px-3 py-2 text-xs ${needsSystemConfirm ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200" : "border-green-300 bg-green-50 text-green-900 dark:border-green-700 dark:bg-green-900/20 dark:text-green-200"}`}>
+                    <p>
+                      {readInfo.mismatch
+                        ? `Careful: this certificate is for serial ${readInfo.data.serial_number}, but ${asset.asset_name} is ${asset.serial_number}. Check you picked the right system.`
+                        : readInfo.nameMismatch
+                          ? `Careful: this certificate names ${readInfo.data.asset_id}, but this record is ${asset.asset_name}. Check you picked the right system.`
+                          : readInfo.unverified
+                            ? `Read from the PDF: calibrated ${formatCalDate(readInfo.data.calibration_date)}${readInfo.data.certificate_number ? ` · ${readInfo.data.certificate_number}` : ""}. The certificate serial could not be checked against ${asset.asset_name}. Confirm this is the right system before saving.`
+                            : `Read from the PDF: calibrated ${formatCalDate(readInfo.data.calibration_date)}${readInfo.data.certificate_number ? ` · ${readInfo.data.certificate_number}` : ""}${readInfo.data.serial_number ? ` · S/N ${readInfo.data.serial_number}` : ""}. Review the fields below.`}
+                    </p>
+                    {needsSystemConfirm && (
+                      <label className="mt-2 flex items-start gap-2 font-semibold">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={confirmSystem}
+                          onChange={(e) => setConfirmSystem(e.target.checked)}
+                        />
+                        <span>I confirmed this certificate belongs to {asset.asset_name}.</span>
+                      </label>
+                    )}
+                  </div>
                 )}
                 {readInfo && !readInfo.ok && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{readInfo.message}</p>}
                 <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">

@@ -3,6 +3,7 @@ import API from "../api";
 import { apiErrorMessage } from "../utils/apiError";
 import { categoriesForTestArea, isBuiltinCategory, mergeCategoryLists } from "../utils/categories";
 import { categoryRequiredForTestArea, normalizeCategoryToken } from "../utils/fixtureNaming";
+import { textMatchesSearch } from "../utils/searchText";
 
 const INPUT_CLASS =
   "w-full p-3 border dark:border-gray-600 dark:bg-gray-700 dark:text-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors";
@@ -59,7 +60,7 @@ export default function FixtureCategoryField({
     [testArea, catalog, fromFixtures]
   );
   const filtered = options.filter((opt) =>
-    opt.toLowerCase().includes(String(search || "").toLowerCase())
+    textMatchesSearch([opt], search)
   );
   const typed = normalizeCategoryToken(search);
   const isNewCategory =

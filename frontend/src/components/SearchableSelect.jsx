@@ -1,5 +1,6 @@
 // Searchable combobox: type to filter options, pick from list, or clear (filters / reports).
 import { useEffect, useId, useRef, useState } from "react";
+import { textMatchesSearch } from "../utils/searchText";
 
 /**
  * @param {"live"|"commit"} inputMode
@@ -43,9 +44,7 @@ export default function SearchableSelect({
   }, []);
 
   const displayForFilter = inputMode === "live" ? value : draft;
-  const filtered = options.filter((opt) =>
-    opt.toLowerCase().includes(String(displayForFilter).toLowerCase())
-  );
+  const filtered = options.filter((opt) => textMatchesSearch([opt], displayForFilter));
 
   const inputPadding = size === "sm" ? "p-2 pr-20 text-sm" : "p-3 pr-10 text-base";
 

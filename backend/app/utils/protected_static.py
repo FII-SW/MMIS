@@ -6,10 +6,10 @@ from starlette.exceptions import HTTPException
 
 
 class ProtectedStaticFiles(StaticFiles):
-    """Serves /uploads, but never the folders below. Calibration certificates are only available
-    through GET /calibration/files/{id}/download, which requires a signed-in user."""
+    """Serves /uploads, but never the folders below. Calibration certificates and ticket proof
+    are only available through signed-in download endpoints."""
 
-    PRIVATE_FOLDERS = ("calibration",)
+    PRIVATE_FOLDERS = ("calibration", "tickets")
 
     async def get_response(self, path, scope):
         top = os.path.normpath(path).replace("\\", "/").lstrip("/").split("/", 1)[0].lower()

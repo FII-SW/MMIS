@@ -46,3 +46,8 @@ export function pmTypesForArea(testArea, projectName) {
   }
   return PM_TYPES_BY_FAMILY[family] || [];
 }
+
+/** Types that decide overdue. Weekly can still be recorded, but it is not required. */
+export function compliancePmTypesForArea(testArea, projectName) {
+  return pmTypesForArea(testArea, projectName).filter((pmType) => pmType !== "weekly");
+}

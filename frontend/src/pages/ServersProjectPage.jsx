@@ -5,6 +5,7 @@ import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { getProjects } from "../utils/projects";
 import { SERVERS_INVENTORY_URL, SERVERS_TITLE, serversTestAreaUrl } from "../utils/servers";
+import { textMatchesSearch } from "../utils/searchText";
 
 export default function ServersProjectPage() {
   const navigate = useNavigate();
@@ -42,7 +43,7 @@ export default function ServersProjectPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q
-      ? projects.filter((p) => p.toLowerCase().includes(q))
+      ? projects.filter((p) => textMatchesSearch([p], search))
       : [...projects];
     return list.sort((a, b) => {
       const ca = counts[a] || 0;

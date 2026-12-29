@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy import func
 from . import models, schemas
+from .utils.plant_time import isoformat_utc
 from .utils.roles import is_admin
 from datetime import date, timedelta
 
@@ -241,7 +242,7 @@ def get_all_transactions(db: Session):
             "transaction_id": row[0],
             "transaction_type": row[1],
             "quantity_used": row[2],
-            "created_at": row[3],
+            "created_at": isoformat_utc(row[3]),
             "item_name": row[4],
             "item_part_number": row[5],
             "item_description": row[6],
@@ -339,7 +340,7 @@ def get_transactions_by_employee(db: Session, emp_id: int):
                 "transaction_type": row.transaction_type,
                 "quantity_used": row.quantity_used,  # Original requested quantity
                 "remaining_quantity": remaining_quantity,  # Quantity that can still be returned
-                "created_at": row.created_at,
+                "created_at": isoformat_utc(row.created_at),
                 "item_name": row.item_name,
                 "item_part_number": row.item_part_number,
                 "item_description": row.item_description,

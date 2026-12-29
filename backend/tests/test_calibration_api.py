@@ -106,6 +106,27 @@ class CalibrationApiTest(unittest.TestCase):
         db.close()
 
 
+class KeysightSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.client, self.Session = make_client(calibration.router, calibration)
+        db = self.Session()
+        db.add(models.Fixture(fixture_name="Keysight_3070_30", test_area="3070", project_name="Keysight", fixture_serial_number="SN-30", asset_tag="LINE 6"))
+        db.add(models.Fixture(fixture_name="Keysight_3070_31", test_area="3070", project_name="Keysight", fixture_serial_number="SN-31", asset_tag="LINE 6"))
+        db.add(CalibrationAsset(asset_name="KEYSIGHT 3070 30", asset_tag="LINE 6", serial_number="SN-30", project_name="Keysight", interval_months=6, active=True))
+        db.commit()
+        db.close()
+
+    def test_list_creates_missing_keysight_assets_without_mixing_30_and_31(self):
+        rows = self.client.get("/calibration/assets", params={"project": "Keysight"}).json()
+        names = {row["asset_name"] for row in rows}
+        self.assertIn("KEYSIGHT 3070 30", names)
+        self.assertIn("Keysight_3070_31", names)
+        self.assertNotIn("Keysight_3070_30", names)
+        thirty_one = next(row for row in rows if row["asset_name"] == "Keysight_3070_31")
+        self.assertEqual(thirty_one["status"], "never")
+        self.assertEqual(thirty_one["serial_number"], "SN-31")
+
+
 class ReminderTest(unittest.TestCase):
     def setUp(self):
         self.client, self.Session = make_client(calibration.router, calibration)
@@ -131,11 +152,12 @@ class ReminderTest(unittest.TestCase):
         self.db.close()
 
     def test_buckets(self):
-        overdue, failed, soon = collect_calibration_attention(self.db, window_days=30)
+        overdue, failed, soon, never = collect_calibration_attention(self.db, window_days=30)
         self.assertEqual([a.asset_name for a, *_ in overdue], ["A_overdue"])
         self.assertEqual([a.asset_name for a, *_ in failed], ["D_failed"])
         self.assertEqual([a.asset_name for a, *_ in soon], ["B_soon"])
-        _, _, wider = collect_calibration_attention(self.db, window_days=60)
+        self.assertEqual([a.asset_name for a, *_ in never], ["F_never"])
+        _, _, wider, _ = collect_calibration_attention(self.db, window_days=60)
         self.assertEqual({a.asset_name for a, *_ in wider}, {"B_soon", "E_far"})
 
     def test_reminder_notifies_only_admins_and_respects_settings(self):
@@ -147,6 +169,7 @@ class ReminderTest(unittest.TestCase):
         notes = self.db.query(models.UserNotification).all()
         self.assertEqual(len(notes), 1)
         self.assertIn("1 overdue", notes[0].title)
+        self.assertIn("1 never calibrated", notes[0].title)
         self.assertEqual(sent_emails, ["a@x.com"])
 
         self.db.add(models.AppSetting(key="calibration_reminders", value="false"))

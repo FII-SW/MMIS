@@ -9,7 +9,8 @@ import PageLoadingState from "../components/PageLoadingState";
 import { useNotifications } from "../contexts/NotificationContext";
 import { apiErrorMessage } from "../utils/apiError";
 import { projectRequiresTestArea } from "../utils/inventoryRules";
-import { soleTestAreaForProject } from "../utils/testAreas";
+import { siblingFixtureAreas, soleTestAreaForProject } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 function getImageUrl(imageUrl) {
   if (!imageUrl) return null;
@@ -84,7 +85,10 @@ export default function RestockItemPage() {
     setItemsLoading(true);
     const encodedProject = encodeURIComponent(project);
     let url = `/inventory/?project=${encodedProject}`;
-    if (test_area) {
+    const stockAreas = siblingFixtureAreas(test_area);
+    if (stockAreas.length > 1) {
+      url += `&test_areas=${encodeURIComponent(stockAreas.join(","))}&include_shared=true`;
+    } else if (test_area) {
       url += `&test_area=${encodeURIComponent(test_area)}`;
     }
 
@@ -110,13 +114,12 @@ export default function RestockItemPage() {
   const displayItems = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((item) => {
-      const name = item?.item_name?.toLowerCase() || "";
-      const part = (item?.item_part_number || "").toLowerCase();
-      const desc = (item?.item_description || "").toLowerCase();
-      const id = String(item?.item_id ?? "");
-      return name.includes(q) || part.includes(q) || desc.includes(q) || id.includes(q);
-    });
+    return items.filter((item) =>
+      textMatchesSearch(
+        [item?.item_name, item?.item_part_number, item?.item_description, item?.item_id, item?.item_family],
+        searchInput
+      )
+    );
   }, [items, searchInput]);
 
   const handleBack = () => {
@@ -256,6 +259,11 @@ export default function RestockItemPage() {
                 </span>
                 <span className="hidden sm:inline">|</span>
                 <span>Part {item.item_part_number || "—"}</span>
+                {item.test_area && item.test_area !== test_area && (
+                  <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+                    Stock in {item.test_area}
+                  </span>
+                )}
                 {item.item_min_count != null && (
                   <>
                     <span className="hidden sm:inline">|</span>

@@ -23,6 +23,8 @@ import {
 } from "../components/maintenance/pmStatus";
 import { PM_TYPE_LABELS } from "../components/maintenance/pmTypes";
 import { soleTestAreaForProject } from "../utils/testAreas";
+import { fixtureMatchesSearch } from "../utils/fixtureSearch";
+import { isKeysightFixture, matchCalibrationAsset } from "../utils/keysight";
 import {
   compareFixtureSequence,
   findFixtureSequenceGaps,
@@ -129,6 +131,7 @@ export default function MaintenanceWorkPage() {
   const stateFilter = rawStatus;
 
   const [fixtures, setFixtures] = useState([]);
+  const [calibrationAssets, setCalibrationAssets] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -177,15 +180,21 @@ export default function MaintenanceWorkPage() {
     setError("");
     const query = allMode ? { pm_only: true } : { project };
     if (testArea) query.test_area = testArea;
-    API.get("/maintenance/overview", { params: query })
-      .then((res) => {
+    const keysightList = String(project || "").trim().toLowerCase() === "keysight" || String(testArea || "").trim() === "3070";
+    Promise.all([
+      API.get("/maintenance/overview", { params: query }),
+      keysightList ? API.get("/calibration/assets", { params: { project: "Keysight" } }).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+    ])
+      .then(([res, cal]) => {
         setFixtures(res.data?.fixtures || []);
+        setCalibrationAssets(cal.data || []);
         setSummary(res.data?.summary || null);
         setSelectedIds(new Set());
       })
       .catch((err) => {
         console.error("Error loading fixtures:", err);
         setFixtures([]);
+        setCalibrationAssets([]);
         setSummary(null);
         setError("Failed to load fixtures. Please try again.");
       })
@@ -198,6 +207,10 @@ export default function MaintenanceWorkPage() {
     const res = await API.get("/maintenance/overview", { params: query });
     setFixtures(res.data?.fixtures || []);
     setSummary(res.data?.summary || null);
+    if (String(project || "").trim().toLowerCase() === "keysight" || String(testArea || "").trim() === "3070") {
+      const cal = await API.get("/calibration/assets", { params: { project: "Keysight" } }).catch(() => ({ data: [] }));
+      setCalibrationAssets(cal.data || []);
+    }
   };
 
   const setStateFilter = (value) => {
@@ -231,29 +244,23 @@ export default function MaintenanceWorkPage() {
 
   const visibleFixtures = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const filtered = fixtures.filter((fx) => {
+    const withCalibration = fixtures.map((fx) =>
+      isKeysightFixture(fx) ? { ...fx, calibration: matchCalibrationAsset(fx, calibrationAssets) } : fx
+    );
+    const filtered = withCalibration.filter((fx) => {
       if (stateFilter !== "all" && fx.pm.state !== stateFilter) return false;
       const life = fx.lifecycle_status || "production";
       if (lifecycleFilter !== "all" && life !== lifecycleFilter) return false;
       if (!productionLineMatchesFilter(fx.production_line, lineFilter)) return false;
       if (categoryFilter !== "all" && (fx.category || "").trim() !== categoryFilter) return false;
       if (!q) return true;
-      return [
-        fx.fixture_name,
-        fx.asset_tag,
-        fx.fixture_serial_number,
-        fx.manufacturer,
-        fx.production_line,
-        fx.category,
-        fx.project_name,
-        fx.test_area,
-      ].some((value) => (value || "").toLowerCase().includes(q));
+      return fixtureMatchesSearch(fx, search);
     });
     const compare = COMPARATORS[sortKey] || urgencyCompare;
     const sorted = [...filtered].sort(compare);
     if (sortDir === "desc") sorted.reverse();
     return sorted;
-  }, [fixtures, search, stateFilter, lifecycleFilter, lineFilter, categoryFilter, sortKey, sortDir]);
+  }, [fixtures, calibrationAssets, search, stateFilter, lifecycleFilter, lineFilter, categoryFilter, sortKey, sortDir]);
 
   const pmTypeColumns = useMemo(() => {
     const present = new Set(fixtures.flatMap((fx) => fx.pm?.pm_types || []));
@@ -374,6 +381,10 @@ export default function MaintenanceWorkPage() {
   };
 
   const openFixture = (fx, pmType) => {
+    if (pmType === "calibration" && fx.calibration?.asset_id) {
+      navigateFrom(navigate, location, `/dashboard/calibration/${fx.calibration.asset_id}`);
+      return;
+    }
     const target = allMode
       ? fx
       : { fixture_id: fx.fixture_id, project_name: project, test_area: testArea };
@@ -825,6 +836,7 @@ export default function MaintenanceWorkPage() {
             <FixturePMTable
               fixtures={pageFixtures}
               pmTypes={pmTypeColumns}
+              showCalibration={String(project || "").trim().toLowerCase() === "keysight" || String(testArea || "").trim() === "3070"}
               showLocation={allMode}
               sortKey={sortKey}
               sortDir={sortDir}

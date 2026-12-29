@@ -3,6 +3,7 @@ import API from "../../api";
 import { apiErrorMessage } from "../../utils/apiError";
 import { generateTempPassword, getTokenSession } from "../../utils/auth";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SMALL, CARD, FIELD, Label, Notice, RoleBadge } from "./ui";
+import { textMatchesSearch } from "../../utils/searchText";
 
 const EMPTY_FORM = {
   employee_name: "",
@@ -217,9 +218,10 @@ export default function UsersTab() {
       if (!showInactive && !user.active) return false;
       if (roleFilter !== "all" && user.role !== roleFilter) return false;
       if (!q) return true;
-      return [user.employee_name, user.employee_username, user.employee_badge_number, user.employee_email]
-        .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(q));
+      return textMatchesSearch(
+        [user.employee_name, user.employee_username, user.employee_badge_number, user.employee_email, user.employee_designation],
+        search
+      );
     });
   }, [users, search, roleFilter, showInactive]);
 

@@ -8,6 +8,7 @@ import { assignedByText } from "./assignment";
 import { PM_STATE_META, PM_STATE_RANK, describeDue } from "./pmStatus";
 import { pmTypeLabel } from "./pmTypes";
 import { navigateFrom } from "../../utils/navigation";
+import { fixtureMatchesSearch } from "../../utils/fixtureSearch";
 
 const STATE_FILTERS = ["overdue", "due_soon", "never", "ok", "on_hold", "development"];
 const NEW_FOR_DAYS = 7;
@@ -156,10 +157,7 @@ export default function MyPMsTab({ data, loading, error, onReload, onOpenTodo })
       .filter((f) => stateFilter === "all" || f.pm?.state === stateFilter)
       .filter(
         (f) =>
-          !q ||
-          [f.fixture_name, f.project_name, f.test_area, f.production_line, f.asset_tag].some((v) =>
-            (v || "").toLowerCase().includes(q)
-          )
+          !q || fixtureMatchesSearch(f, search)
       )
       .forEach((f) => {
         const key = `${f.project_name} · ${f.test_area}`;

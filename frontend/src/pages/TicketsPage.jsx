@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import API from "../api";
 import { getTokenSession, isAdminUser, isViewerUser } from "../utils/auth";
+import { formatDate, formatDateTimeCentral } from "../utils/datetime";
+import { openProtectedFile } from "../utils/files";
+import { fixtureMatchesSearch } from "../utils/fixtureSearch";
+import { textMatchesSearch } from "../utils/searchText";
 
 const TYPES = [
   ["bug", "Bug"],
@@ -18,6 +22,11 @@ const PRIORITIES = [
   ["critical", "Critical"],
 ];
 const COLUMNS = [
+  ["open", "Open"],
+  ["in_progress", "In progress"],
+  ["resolved", "Resolved"],
+];
+const STATUS_STEPS = [
   ["open", "Open"],
   ["in_progress", "In progress"],
   ["resolved", "Resolved"],
@@ -42,10 +51,95 @@ function labelOf(pairs, value) {
 }
 
 function formatWhen(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
+  return formatDateTimeCentral(value);
+}
+
+function inResolvedColumn(ticket) {
+  return ticket.status === "resolved" || ticket.status === "closed";
+}
+
+function FixturePicker({ fixtures, value, onChange }) {
+  const [search, setSearch] = useState("");
+  const matches = fixtures.filter((fixture) => fixtureMatchesSearch(fixture, search));
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-gray-600">
+      <input
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Type a fixture name"
+        className="w-full rounded-t-lg border-b border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+      />
+      <div className="max-h-44 overflow-y-auto">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className={`flex w-full px-3 py-2 text-left text-sm ${
+            !value ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+          }`}
+        >
+          No fixture
+        </button>
+        {matches.map((fixture) => {
+          const selected = String(fixture.fixture_id) === String(value || "");
+          return (
+            <button
+              key={fixture.fixture_id}
+              type="button"
+              onClick={() => onChange(fixture)}
+              className={`flex w-full flex-col px-3 py-2 text-left text-sm ${
+                selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+              }`}
+            >
+              <span>{fixture.fixture_name}</span>
+              <span className={`text-xs ${selected ? "text-blue-100" : "text-slate-400"}`}>
+                {[fixture.project_name, fixture.test_area].filter(Boolean).join(" · ")}
+              </span>
+            </button>
+          );
+        })}
+        {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching fixture.</p>}
+      </div>
+    </div>
+  );
+}
+
+function PersonPicker({ people, value, onChange, excludeId }) {
+  const [search, setSearch] = useState("");
+  const matches = people.filter((person) => {
+    if (excludeId && person.employee_id === excludeId) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return textMatchesSearch([person.employee_name, person.employee_username], search);
+  });
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-gray-600">
+      <input
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Type a name to find a person"
+        className="w-full rounded-t-lg border-b border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+      />
+      <div className="max-h-44 overflow-y-auto">
+        {matches.map((person) => {
+          const selected = String(person.employee_id) === String(value || "");
+          return (
+            <button
+              key={person.employee_id}
+              type="button"
+              onClick={() => onChange(selected ? "" : String(person.employee_id))}
+              className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${
+                selected ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-gray-700 dark:text-gray-100"
+              }`}
+            >
+              <span>{person.employee_name}</span>
+              {selected && <span className="text-xs font-semibold">Selected</span>}
+            </button>
+          );
+        })}
+        {matches.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No matching person.</p>}
+      </div>
+    </div>
+  );
 }
 
 function BarList({ rows }) {
@@ -74,6 +168,7 @@ const EMPTY_FORM = {
   priority: "medium",
   project_name: "",
   test_area: "",
+  fixture_id: "",
   assigned_to_employee_id: "",
   due_at: "",
 };
@@ -88,11 +183,16 @@ export default function TicketsPage() {
 
   const [tickets, setTickets] = useState([]);
   const [people, setPeople] = useState([]);
+  const [fixtures, setFixtures] = useState([]);
   const [detail, setDetail] = useState(null);
   const [kpi, setKpi] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [view, setView] = useState("board");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [comment, setComment] = useState("");
@@ -100,6 +200,10 @@ export default function TicketsPage() {
   const [handoffNote, setHandoffNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [proofFiles, setProofFiles] = useState([]);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const startedFromFixture = useRef(false);
 
   const setTab = (next) => {
     const nextParams = new URLSearchParams(params);
@@ -119,6 +223,8 @@ export default function TicketsPage() {
     nextParams.delete("ticket");
     setParams(nextParams);
     setDetail(null);
+    setCancelOpen(false);
+    setCancelReason("");
   };
 
   const loadList = async () => {
@@ -136,7 +242,31 @@ export default function TicketsPage() {
     API.get("/tickets/people")
       .then((res) => setPeople(Array.isArray(res.data) ? res.data : []))
       .catch(() => setPeople([]));
+    API.get("/fixtures/")
+      .then((res) => setFixtures(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setFixtures([]));
   }, []);
+
+  useEffect(() => {
+    const fixtureId = params.get("fixture");
+    if (!fixtureId || startedFromFixture.current) return;
+    startedFromFixture.current = true;
+    API.get(`/fixtures/${fixtureId}`)
+      .then((res) => {
+        const fixture = res.data;
+        setForm((current) => ({
+          ...current,
+          fixture_id: String(fixture.fixture_id),
+          project_name: fixture.project_name || current.project_name,
+          test_area: fixture.test_area || current.test_area,
+          ticket_type: "bug",
+        }));
+        if (params.get("new") === "1") setShowForm(true);
+      })
+      .catch(() => {
+        startedFromFixture.current = false;
+      });
+  }, [params]);
 
   useEffect(() => {
     setError("");
@@ -165,10 +295,29 @@ export default function TicketsPage() {
       .catch((err) => setError(err.response?.data?.detail || "Could not open ticket"));
   }, [selectedId]);
 
-  const visible = useMemo(
-    () => tickets.filter((ticket) => ticket.status !== "cancelled"),
-    [tickets]
-  );
+  const visible = useMemo(() => {
+    return tickets.filter((ticket) => {
+      if (statusFilter === "resolved") {
+        if (!inResolvedColumn(ticket)) return false;
+      } else if (statusFilter) {
+        if (ticket.status !== statusFilter) return false;
+      } else if (ticket.status === "cancelled") {
+        return false;
+      }
+      if (priorityFilter && ticket.priority !== priorityFilter) return false;
+      if (assigneeFilter === "none" && ticket.assigned_to_employee_id) return false;
+      if (assigneeFilter === "me" && ticket.assigned_to_employee_id !== me) return false;
+      if (
+        assigneeFilter &&
+        assigneeFilter !== "none" &&
+        assigneeFilter !== "me" &&
+        String(ticket.assigned_to_employee_id || "") !== assigneeFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [tickets, statusFilter, priorityFilter, assigneeFilter, me]);
 
   const submitTicket = async (event) => {
     event.preventDefault();
@@ -178,11 +327,24 @@ export default function TicketsPage() {
       const res = await API.post("/tickets/", {
         ...form,
         assigned_to_employee_id: form.assigned_to_employee_id || null,
+        fixture_id: form.fixture_id || null,
       });
+      let proofError = "";
+      if (proofFiles.length) {
+        const body = new FormData();
+        proofFiles.forEach((file) => body.append("files", file));
+        try {
+          await API.post(`/tickets/${res.data.ticket_id}/files`, body);
+        } catch (err) {
+          proofError = err.response?.data?.detail || "Ticket opened, but the proof could not be attached";
+        }
+      }
       setShowForm(false);
       setForm(EMPTY_FORM);
+      setProofFiles([]);
       await loadList();
       openTicket(res.data.ticket_id);
+      if (proofError) setError(proofError);
     } catch (err) {
       setError(err.response?.data?.detail || "Could not open the ticket");
     } finally {
@@ -201,8 +363,10 @@ export default function TicketsPage() {
       setHandoffNote("");
       setHandoffTo("");
       if (tab === "board" || tab === "mine") await loadList();
+      return true;
     } catch (err) {
       setError(err.response?.data?.detail || "Could not update the ticket");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -278,31 +442,89 @@ export default function TicketsPage() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search title or description"
+              placeholder="Search T-4, title, fixture, or description"
               className="min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
             />
-            <select
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            >
+            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
               <option value="">All types</option>
               {TYPES.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
+                <option key={id} value={id}>{label}</option>
               ))}
             </select>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="in_progress">In progress</option>
+              <option value="resolved">Resolved and closed</option>
+              <option value="closed">Closed only</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+              <option value="">All priorities</option>
+              {PRIORITIES.map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+            <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+              <option value="">Anyone</option>
+              <option value="me">Assigned to me</option>
+              <option value="none">Unassigned</option>
+              {people.map((person) => (
+                <option key={person.employee_id} value={person.employee_id}>{person.employee_name}</option>
+              ))}
+            </select>
+            <button type="button" onClick={() => setView(view === "board" ? "list" : "board")} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold dark:border-gray-600 dark:text-gray-200">
+              {view === "board" ? "List" : "Board"}
+            </button>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-4">
+          {view === "list" || statusFilter === "cancelled" ? (
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-gray-900 dark:text-gray-400">
+                  <tr>
+                    <th className="px-3 py-2">Ticket</th>
+                    <th className="px-3 py-2">Title</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Priority</th>
+                    <th className="px-3 py-2">Assignee</th>
+                    <th className="px-3 py-2">Due</th>
+                    <th className="px-3 py-2">Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((ticket) => (
+                    <tr key={ticket.ticket_id} className="cursor-pointer border-t border-slate-100 hover:bg-blue-50 dark:border-gray-700 dark:hover:bg-gray-700" onClick={() => openTicket(ticket.ticket_id)}>
+                      <td className="px-3 py-2 font-semibold">T-{ticket.ticket_id}</td>
+                      <td className="px-3 py-2">
+                        {ticket.title}
+                        {ticket.fixture_name ? <span className="mt-0.5 block text-xs text-slate-400">{ticket.fixture_name}</span> : null}
+                      </td>
+                      <td className="px-3 py-2 capitalize">{ticket.status.replace("_", " ")}</td>
+                      <td className="px-3 py-2 capitalize">{ticket.priority}</td>
+                      <td className="px-3 py-2">{ticket.assigned_to_name || "Unassigned"}</td>
+                      <td className="px-3 py-2">{ticket.due_at ? formatDate(ticket.due_at) : "—"}</td>
+                      <td className="px-3 py-2">{formatWhen(ticket.updated_at || ticket.created_at)}</td>
+                    </tr>
+                  ))}
+                  {visible.length === 0 && (
+                    <tr><td className="px-3 py-4 text-slate-400" colSpan={7}>No tickets match these filters.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+          <div className="grid gap-3 lg:grid-cols-3">
             {COLUMNS.map(([status, label]) => {
-              const rows = visible.filter((ticket) => ticket.status === status);
+              const rows = visible.filter((ticket) => (status === "resolved" ? inResolvedColumn(ticket) : ticket.status === status));
               return (
                 <section key={status} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
-                  <h2 className="mb-2 text-sm font-bold text-slate-700 dark:text-gray-200">
+                  <h2 className="mb-1 text-sm font-bold text-slate-700 dark:text-gray-200">
                     {label} <span className="font-medium text-slate-400">{rows.length}</span>
                   </h2>
+                  {status === "resolved" && (
+                    <p className="mb-2 text-[11px] text-slate-400">Closed tickets stay here.</p>
+                  )}
                   <div className="space-y-2">
                     {rows.map((ticket) => (
                       <button
@@ -313,15 +535,25 @@ export default function TicketsPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-400">T-{ticket.ticket_id}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${PRIORITY_TONE[ticket.priority]}`}>
-                            {ticket.priority}
+                          <span className="flex items-center gap-1">
+                            {ticket.status === "closed" && (
+                              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-100">Closed</span>
+                            )}
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${PRIORITY_TONE[ticket.priority]}`}>
+                              {ticket.priority}
+                            </span>
                           </span>
                         </div>
                         <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-gray-100">{ticket.title}</p>
                         <p className="mt-1 text-xs text-slate-500">
                           {labelOf(TYPES, ticket.ticket_type)}
                           {ticket.assigned_to_name ? ` · ${ticket.assigned_to_name}` : " · Unassigned"}
+                          {ticket.fixture_name ? ` · ${ticket.fixture_name}` : ""}
                           {ticket.overdue ? " · Overdue" : ""}
+                        </p>
+                        <p className="mt-1 text-[11px] text-slate-400">
+                          {ticket.opened_by_name ? `Opened by ${ticket.opened_by_name}` : ""}
+                          {ticket.due_at ? ` · Due ${formatDate(ticket.due_at)}` : ""}
                         </p>
                       </button>
                     ))}
@@ -331,6 +563,7 @@ export default function TicketsPage() {
               );
             })}
           </div>
+          )}
         </>
       )}
 
@@ -434,7 +667,7 @@ export default function TicketsPage() {
 
       {showForm && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
-          <form onSubmit={submitTicket} className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800">
+          <form onSubmit={submitTicket} className="max-h-[92vh] w-full max-w-3xl space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Open a ticket</h2>
             <input
               required
@@ -492,24 +725,47 @@ export default function TicketsPage() {
                 onChange={(event) => setForm({ ...form, due_at: event.target.value })}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
               />
-              {canAssign && (
-                <select
-                  value={form.assigned_to_employee_id}
-                  onChange={(event) => setForm({ ...form, assigned_to_employee_id: event.target.value })}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
-                >
-                  <option value="">Unassigned</option>
-                  {people.map((person) => (
-                    <option key={person.employee_id} value={person.employee_id}>
-                      {person.employee_name}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
+            <div>
+              <p className="mb-1 text-xs font-semibold text-slate-500">Fixture (optional)</p>
+              <FixturePicker
+                fixtures={fixtures}
+                value={form.fixture_id}
+                onChange={(fixture) =>
+                  setForm({
+                    ...form,
+                    fixture_id: fixture ? String(fixture.fixture_id) : "",
+                    project_name: fixture?.project_name || form.project_name,
+                    test_area: fixture?.test_area || form.test_area,
+                  })
+                }
+              />
+            </div>
+            {canAssign && (
+              <div>
+                <p className="mb-1 text-xs font-semibold text-slate-500">Assign to</p>
+                <PersonPicker
+                  people={people}
+                  value={form.assigned_to_employee_id}
+                  onChange={(id) => setForm({ ...form, assigned_to_employee_id: id })}
+                />
+              </div>
+            )}
+            <label className="block text-xs font-semibold text-slate-500">
+              Proof (screenshot, photo, PDF, or log)
+              <input
+                type="file"
+                multiple
+                onChange={(event) => setProofFiles(Array.from(event.target.files || []))}
+                className="mt-1 block w-full text-sm"
+              />
+            </label>
+            {proofFiles.length > 0 && (
+              <p className="text-xs text-slate-500">{proofFiles.length} file(s) will be attached.</p>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowForm(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600">
-                Cancel
+                Close form
               </button>
               <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
                 Open ticket
@@ -520,27 +776,61 @@ export default function TicketsPage() {
       )}
 
       {detail && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40">
-          <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl dark:bg-gray-800">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-3">
+          <aside className="max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-800">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-400">T-{detail.ticket_id}</p>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{detail.title}</h2>
               </div>
-              <button type="button" onClick={closeTicket} className="text-sm font-semibold text-slate-500">
-                Close
+              <button type="button" onClick={closeTicket} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600 dark:border-gray-600 dark:text-gray-200">
+                Back to board
               </button>
             </div>
-            <p className="mt-2 text-sm text-slate-600 dark:text-gray-300">{detail.description || "No description."}</p>
+            <div className="mt-3 flex flex-wrap gap-1">
+              {STATUS_STEPS.map(([id, label]) => {
+                const order = STATUS_STEPS.findIndex(([step]) => step === detail.status);
+                const index = STATUS_STEPS.findIndex(([step]) => step === id);
+                const reached = detail.status !== "cancelled" && index <= order;
+                return (
+                  <span
+                    key={id}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      reached ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-300"
+                    }`}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+              {detail.status === "cancelled" && (
+                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">Cancelled</span>
+              )}
+            </div>
+            <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div>
+            <p className="text-sm text-slate-600 dark:text-gray-300">{detail.description || "No description."}</p>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-gray-300">
               <div>Type: {labelOf(TYPES, detail.ticket_type)}</div>
               <div>Priority: {detail.priority}</div>
               <div>Status: {detail.status.replace("_", " ")}</div>
-              <div>Due: {detail.due_at ? new Date(detail.due_at).toLocaleDateString() : "—"}</div>
+              <div>Due: {detail.due_at ? formatDate(detail.due_at) : "—"}</div>
               <div>Opened by: {detail.opened_by_name || "—"}</div>
               <div>Assigned: {detail.assigned_to_name || "Unassigned"}</div>
               {detail.project_name && <div>Project: {detail.project_name}</div>}
               {detail.test_area && <div>Area: {detail.test_area}</div>}
+              {detail.fixture_id && (
+                <div className="col-span-2">
+                  Fixture:{" "}
+                  <button
+                    type="button"
+                    onClick={() => window.open(`/dashboard/maintenance/fixture/${detail.fixture_id}`, "_blank", "noopener,noreferrer")}
+                    className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
+                  >
+                    {detail.fixture_name || `Fixture ${detail.fixture_id}`}
+                  </button>
+                </div>
+              )}
             </dl>
 
             {canHandOff && detail.status !== "closed" && detail.status !== "cancelled" && detail.status !== "resolved" && (
@@ -549,20 +839,14 @@ export default function TicketsPage() {
                 <p className="mt-0.5 text-xs text-slate-400">
                   Now with {detail.assigned_to_name || "nobody"}. The next person is notified.
                 </p>
-                <select
-                  value={handoffTo}
-                  onChange={(event) => setHandoffTo(event.target.value)}
-                  className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white"
-                >
-                  <option value="">Choose a person</option>
-                  {people
-                    .filter((person) => person.employee_id !== detail.assigned_to_employee_id)
-                    .map((person) => (
-                      <option key={person.employee_id} value={person.employee_id}>
-                        {person.employee_name}
-                      </option>
-                    ))}
-                </select>
+                <div className="mt-2">
+                  <PersonPicker
+                    people={people}
+                    value={handoffTo}
+                    excludeId={detail.assigned_to_employee_id}
+                    onChange={setHandoffTo}
+                  />
+                </div>
                 <textarea
                   value={handoffNote}
                   onChange={(event) => setHandoffNote(event.target.value)}
@@ -618,13 +902,103 @@ export default function TicketsPage() {
                 </button>
               )}
               {canClose && (detail.status === "open" || detail.status === "in_progress") && (
-                <button type="button" disabled={saving} onClick={() => patchTicket({ status: "cancelled" })} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-700">
-                  Cancel
+                <button type="button" disabled={saving} onClick={() => setCancelOpen(true)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700">
+                  Cancel ticket
                 </button>
               )}
+              {canClose && detail.status === "cancelled" && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => patchTicket({ status: "open", reopen_note: comment })}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
+                >
+                  Reopen cancelled ticket
+                </button>
+              )}
+              {detail.status === "cancelled" && (
+                <p className="w-full text-xs text-slate-500">Write why in the comment box, then reopen. Find cancelled tickets with the Cancelled status filter.</p>
+              )}
             </div>
+            {cancelOpen && (
+              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/30">
+                <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">Cancel this ticket?</p>
+                <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">It leaves the open board. You can reopen it later.</p>
+                <textarea
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  placeholder="Why is this ticket being cancelled?"
+                  rows={2}
+                  className="mt-2 w-full rounded-lg border border-rose-200 px-3 py-2 text-sm dark:border-rose-900 dark:bg-gray-900 dark:text-white"
+                />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      const ok = await patchTicket({ status: "cancelled", cancel_note: cancelReason });
+                      if (ok) {
+                        setCancelOpen(false);
+                        setCancelReason("");
+                      }
+                    }}
+                    className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Yes, cancel ticket
+                  </button>
+                  <button type="button" onClick={() => setCancelOpen(false)} className="rounded-lg px-3 py-1.5 text-xs font-semibold">
+                    Keep ticket
+                  </button>
+                </div>
+              </div>
+            )}
 
-            <h3 className="mt-5 text-sm font-bold">Activity</h3>
+            <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-gray-700">
+              <p className="text-xs font-semibold text-slate-500">Proof</p>
+              <div className="mt-2 space-y-1">
+                {(detail.files || []).map((file) => (
+                  <button
+                    key={file.file_id}
+                    type="button"
+                    onClick={() => openProtectedFile(`/tickets/files/${file.file_id}`)}
+                    className="block text-left text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300"
+                  >
+                    {file.filename}
+                  </button>
+                ))}
+                {(detail.files || []).length === 0 && <p className="text-xs text-slate-400">No proof attached yet.</p>}
+              </div>
+              {detail.status !== "cancelled" && (
+                <label className="mt-2 block text-xs font-semibold text-slate-500">
+                  Add proof
+                  <input
+                    type="file"
+                    multiple
+                    className="mt-1 block w-full text-sm"
+                    onChange={async (event) => {
+                      const chosen = Array.from(event.target.files || []);
+                      event.target.value = "";
+                      if (!chosen.length) return;
+                      const body = new FormData();
+                      chosen.forEach((file) => body.append("files", file));
+                      setSaving(true);
+                      setError("");
+                      try {
+                        const res = await API.post(`/tickets/${detail.ticket_id}/files`, body);
+                        setDetail(res.data);
+                      } catch (err) {
+                        setError(err.response?.data?.detail || "Could not attach the proof");
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            </div>
+            <div>
+            <h3 className="text-sm font-bold">Activity</h3>
             <div className="mt-2 space-y-2">
               {(detail.activity || []).map((row) => {
                 const tone =
@@ -632,11 +1006,13 @@ export default function TicketsPage() {
                     ? "bg-emerald-50 dark:bg-emerald-950/40"
                     : row.kind === "handoff"
                       ? "bg-blue-50 dark:bg-blue-950/40"
-                      : row.kind === "reopen"
+                        : row.kind === "reopen"
                         ? "bg-amber-50 dark:bg-amber-950/40"
-                        : row.kind === "comment"
-                          ? "bg-slate-50 dark:bg-gray-900"
-                          : "bg-transparent px-0";
+                        : row.kind === "cancel"
+                          ? "bg-rose-50 dark:bg-rose-950/40"
+                          : row.kind === "comment"
+                            ? "bg-slate-50 dark:bg-gray-900"
+                            : "bg-transparent px-0";
                 const label =
                   row.kind === "resolution"
                     ? "Resolved"
@@ -644,9 +1020,11 @@ export default function TicketsPage() {
                       ? "Handoff"
                       : row.kind === "reopen"
                         ? "Reopened"
-                        : row.kind === "comment"
-                          ? "Comment"
-                          : null;
+                        : row.kind === "cancel"
+                          ? "Cancelled"
+                          : row.kind === "comment"
+                            ? "Comment"
+                            : null;
                 return (
                   <div key={row.id} className={`rounded-lg px-3 py-2 text-sm ${tone}`}>
                     <p className="text-xs font-semibold text-slate-500">
@@ -666,7 +1044,7 @@ export default function TicketsPage() {
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
                 placeholder={
-                  detail.status === "resolved" || detail.status === "closed"
+                  detail.status === "resolved" || detail.status === "closed" || detail.status === "cancelled"
                     ? "Why are you reopening this?"
                     : canResolve
                       ? "Comment, or write how you resolved it and press Resolve"
@@ -689,6 +1067,8 @@ export default function TicketsPage() {
                 ))}
               </div>
             )}
+            </div>
+            </div>
           </aside>
         </div>
       )}

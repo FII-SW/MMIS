@@ -130,7 +130,7 @@ export const USER_FLOWS = [
     id: "fixture-pm",
     group: "fixtures",
     title: "Record a fixture PM",
-    summary: "Complete the weekly, biweekly, or monthly checklist.",
+    summary: "Complete the biweekly or monthly checklist. Weekly PM is optional.",
     who: "editor",
     whoLabel: "Admins and users",
     path: "/dashboard/maintenance",
@@ -231,7 +231,7 @@ export const USER_FLOWS = [
     who: "everyone",
     whoLabel: "Everyone",
     path: "/dashboard/activity",
-    outcome: "Each row is one transaction, with the time shown in Chicago time (CST/CDT).",
+    outcome: "Each row is one transaction, with the time shown in CT, the same Chicago clock as the top of the page.",
     steps: [
       { title: "Open Activity History", detail: "It is in the left sidebar." },
       { title: "Pick Requests, Returns, Restocks, or All", detail: "The cards at the top count each kind of transaction." },
@@ -315,11 +315,12 @@ export const USER_FLOWS = [
     outcome: "The ticket is tracked from open to closed. The assignee's KPI points update when it is resolved.",
     steps: [
       { title: "Open Tickets", detail: "Use the apps button in the header (Foxconn apps) and choose Tickets. It opens in its own tab." },
-      { title: "Describe the bug or task", detail: "Pick Bug, Task, Request, PM, Inventory, or Other, and a priority. Add a due date if it has one." },
-      { title: "Hand it off", detail: "The opener, the current assignee, or an admin can hand the ticket to someone else. A short note is required, and both people are notified." },
+      { title: "Describe the bug or task", detail: "Pick Bug, Task, Request, PM, Inventory, or Other, and a priority. Type a name to assign it, type a fixture name to attach it, and add a screenshot, photo, PDF, or log as proof. A fixture page can also open the ticket already attached." },
+      { title: "Hand it off", detail: "Open the ticket in the wide view. Type a name to find the next person, add a short note, and hand it off. Both people are notified." },
       { title: "Resolve it", detail: "The assignee writes how it was fixed in the comment box and presses Resolve. That note stays in the activity history. Points: Low 5, Medium 10, High 15, Critical 25, plus 5 if it was on time." },
+      { title: "Close it", detail: "After it is resolved, the opener or an admin closes it. A closed ticket stays in the Resolved column with a Closed label, and it also shows in the list." },
       { title: "Check KPI and Analysis", detail: "KPI ranks people by points this month. Analysis shows tickets by type, priority, status, and week." },
     ],
-    note: "Reopening needs a reason and takes 5 points back. Viewers can open a ticket and comment. They cannot hand it off.",
+    note: "Search by ticket number, such as T-4, or by fixture name. Filter by status, priority, or assignee. Due dates use Central Time. An overdue ticket sends a morning reminder. Cancel asks for a reason first. A cancelled ticket can be reopened from the Cancelled filter. Reopening a resolved ticket needs a reason and takes 5 points back. Viewers can open a ticket and comment. They cannot hand it off.",
   },
 ];

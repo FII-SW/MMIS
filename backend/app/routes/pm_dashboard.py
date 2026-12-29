@@ -31,18 +31,9 @@ DEFAULT_RANGE_DAYS = 7
 
 
 def _search_filter(q: str | None, *extra_columns):
-    if not q or not q.strip():
-        return None
-    pattern = f"%{q.strip()}%"
-    columns = [
-        models.Fixture.fixture_name,
-        models.Fixture.asset_tag,
-        models.Fixture.fixture_serial_number,
-        models.Fixture.production_line,
-        models.Fixture.manufacturer,
-        *extra_columns,
-    ]
-    return or_(*[column.ilike(pattern) for column in columns])
+    from ..utils.fixture_search import fixture_search_filter
+
+    return fixture_search_filter(q, models.Fixture, *extra_columns)
 
 
 def _filter_options(db: Session) -> dict:

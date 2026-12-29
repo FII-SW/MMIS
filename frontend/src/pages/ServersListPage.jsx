@@ -19,6 +19,7 @@ import {
   serversInventoryUrl,
   serversTestAreaUrl,
 } from "../utils/servers";
+import { textMatchesSearch } from "../utils/searchText";
 
 function CopyButton({ value }) {
   const [copied, setCopied] = useState(false);
@@ -103,7 +104,7 @@ export default function ServersListPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return servers
-      .filter((s) => !q || serverSearchBlob(s).includes(q))
+      .filter((s) => !q || textMatchesSearch([serverSearchBlob(s)], search))
       .filter((s) => !incompleteOnly || serverMissingFields(s).length > 0)
       .sort((a, b) =>
         String(a.server_model || "").localeCompare(String(b.server_model || ""), undefined, {

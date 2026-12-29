@@ -10,6 +10,7 @@ import { apiErrorMessage } from "../utils/apiError";
 import { sharesPlatformFixtures, siblingFixtureAreas, usesProjectFixtures } from "../utils/testAreas";
 import { fixtureLabelForProject, projectRequiresFixture } from "../utils/inventoryRules";
 import { isIcProgrammingProject } from "../utils/icProgramming";
+import { fixtureMatchesSearch } from "../utils/fixtureSearch";
 import { celebrate } from "../utils/celebrate";
 
 export default function ItemRequestPage() {
@@ -186,13 +187,8 @@ export default function ItemRequestPage() {
   };
 
   // Filter fixtures based on search
-  const fixtureQuery = fixtureSearch.toLowerCase();
   const filteredFixtures = fixtures
-    .filter(
-      (fx) =>
-        fx.fixture_name.toLowerCase().includes(fixtureQuery) ||
-        (showFixtureArea && (fx.test_area || "").toLowerCase().includes(fixtureQuery))
-      )
+    .filter((fx) => fixtureMatchesSearch(fx, fixtureSearch))
       .sort((a, b) =>
         showFixtureArea
         ? (a.test_area || "").localeCompare(b.test_area || "") ||

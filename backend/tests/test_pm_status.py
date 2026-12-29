@@ -77,21 +77,30 @@ class TestFixturePM(unittest.TestCase):
         fixture = SimpleNamespace(fixture_id=1, test_area="FBT_Mobo")
         latest_map = {(1, "weekly"): _latest(1), (1, "biweekly"): _latest(20, pm_type="biweekly")}
         pm = _fixture_pm(fixture, latest_map, NOW)
-        self.assertEqual(pm["pm_types"], ["weekly", "biweekly"])
+        self.assertEqual(pm["pm_types"], ["biweekly"])
+        self.assertEqual(pm["recordable_pm_types"], ["biweekly", "weekly"])
         self.assertEqual(pm["state"], "overdue")
         self.assertEqual(pm["days_until_due"], -4)
 
+    def test_weekly_overdue_does_not_make_fixture_overdue(self):
+        fixture = SimpleNamespace(fixture_id=11, test_area="FBT_Mobo")
+        # Weekly last done 11 days ago is overdue; biweekly done 2 days ago is still current.
+        latest_map = {(11, "weekly"): _latest(11), (11, "biweekly"): _latest(2, pm_type="biweekly")}
+        pm = _fixture_pm(fixture, latest_map, NOW)
+        self.assertEqual(pm["pm_types"], ["biweekly"])
+        self.assertNotIn("weekly", pm["status"])
+        self.assertEqual(pm["state"], "ok")
+
     def test_due_soon_outranks_not_yet_due(self):
         fixture = SimpleNamespace(fixture_id=2, test_area="FBT_Agora")
-        pm = _fixture_pm(fixture, {(2, "weekly"): _latest(6)}, NOW)
+        pm = _fixture_pm(fixture, {(2, "biweekly"): _latest(14, pm_type="biweekly")}, NOW)
         self.assertEqual(pm["state"], "due_soon")
 
     def test_biweekly_also_completes_weekly(self):
         fixture = SimpleNamespace(fixture_id=4, test_area="FBT_Mobo")
         latest_map = {(4, "weekly"): _latest(10), (4, "biweekly"): _latest(2, pm_type="biweekly")}
         pm = _fixture_pm(fixture, latest_map, NOW)
-        self.assertEqual(pm["status"]["weekly"]["state"], "ok")
-        self.assertEqual(pm["status"]["weekly"]["covered_by"], "biweekly")
+        self.assertEqual(pm["status"]["biweekly"]["state"], "ok")
         self.assertIsNone(pm["status"]["biweekly"]["covered_by"])
 
     def test_tracking_start_makes_unreported_pm_overdue(self):
@@ -104,20 +113,20 @@ class TestFixturePM(unittest.TestCase):
     def test_date_added_to_mmis_is_ignored(self):
         fixture = SimpleNamespace(fixture_id=6, test_area="FBT_Mobo", created_at=NOW - timedelta(days=3))
         pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=30))
-        self.assertEqual(pm["status"]["weekly"]["state"], "overdue")
+        self.assertEqual(pm["status"]["biweekly"]["state"], "overdue")
         self.assertEqual(pm["state"], "overdue")
 
     def test_tracking_start_this_week_is_due_this_week(self):
         fixture = SimpleNamespace(fixture_id=9, test_area="FBT_Mobo")
         pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=2))
-        self.assertEqual(pm["status"]["weekly"]["state"], "due_soon")
-        self.assertEqual(pm["status"]["weekly"]["days_until_due"], 3)
+        self.assertEqual(pm["status"]["biweekly"]["state"], "never")
+        self.assertEqual(pm["status"]["biweekly"]["days_until_due"], 10)
 
     def test_non_pm_area(self):
         fixture = SimpleNamespace(fixture_id=3, test_area="BSI_Mobo")
         pm = _fixture_pm(fixture, {}, NOW)
-        self.assertEqual(pm["pm_types"], [])
-        self.assertIsNone(pm["state"])
+        self.assertEqual(pm["pm_types"], ["biweekly", "monthly"])
+        self.assertEqual(pm["state"], "never")
 
     def test_paused_fixture_is_never_overdue(self):
         fixture = SimpleNamespace(fixture_id=7, test_area="FBT_Mobo", pm_paused=True)
@@ -187,7 +196,7 @@ class TestDashboardStatus(unittest.TestCase):
         status = summarize_status(self.items, None)
         self.assertEqual(status["totals"]["fixtures"], 2)
         self.assertEqual(status["totals"]["ok"], 2)
-        self.assertEqual(set(status["by_pm_type"]), {"weekly", "biweekly", "monthly"})
+        self.assertEqual(set(status["by_pm_type"]), {"biweekly", "monthly"})
         self.assertEqual(len(status["locations"]), 2)
 
     def test_pm_type_filter_skips_other_fixtures(self):
@@ -200,7 +209,7 @@ class TestDashboardStatus(unittest.TestCase):
         fixture = _dashboard_fixture(3, "FBT_Agora")
         pm = _fixture_pm(fixture, {(3, "weekly"): _latest(10), (3, "biweekly"): _latest(20, pm_type="biweekly")}, NOW)
         status = summarize_status([(fixture, pm)], None)
-        self.assertEqual(status["attention_total"], 2)
+        self.assertEqual(status["attention_total"], 1)
         self.assertEqual(status["attention"][0]["pm_type"], "biweekly")
         self.assertEqual(status["totals"]["overdue"], 1)
 

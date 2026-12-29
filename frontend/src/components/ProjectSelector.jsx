@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { getProjects as getProjectsUtil, DEFAULT_PROJECTS, isCustomProject as isCustomProjectUtil } from "../utils/projects";
+import { textMatchesSearch } from "../utils/searchText";
 
 // Get projects from localStorage or use defaults
 const getProjects = () => {
@@ -38,7 +39,7 @@ export default function ProjectSelector({
 
   // Filter projects based on search
   const filteredProjects = projects.filter((project) =>
-    project.toLowerCase().includes(searchValue.toLowerCase().trim())
+    textMatchesSearch([project], searchValue)
   );
 
   // Check if search value doesn't match any existing project

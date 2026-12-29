@@ -71,7 +71,9 @@ def _norm_name(value) -> str:
 
 
 def _find_asset_by_name(db: Session, name: str):
-    """Exact match first, then by normalised name (IndySoft 'KEYSIGHT 3070 28' vs MMIS 'Keysight_3070_28')."""
+    """Exact match first, then Keysight_3070_01 == KEYSIGHT 3070 1. 30 is not 31."""
+    from ..utils.keysight_calibration import calibration_names_match
+
     asset = db.query(CalibrationAsset).filter(CalibrationAsset.asset_name == name).first()
     if asset:
         return asset
@@ -79,9 +81,17 @@ def _find_asset_by_name(db: Session, name: str):
     if not key:
         return None
     for candidate in db.query(CalibrationAsset).all():
+        if calibration_names_match(name, candidate.asset_name) or calibration_names_match(name, candidate.indysoft_id):
+            return candidate
         if _norm_name(candidate.asset_name) == key or _norm_name(candidate.indysoft_id) == key:
             return candidate
     return None
+
+
+def _sync_keysight_assets(db: Session) -> None:
+    from ..utils.keysight_calibration import sync_keysight_calibration_assets
+
+    sync_keysight_calibration_assets(db)
 
 
 def _parse_date(value) -> date | None:
@@ -270,6 +280,7 @@ def _regenerate_internal_certificate(db: Session, asset: CalibrationAsset, recor
 @router.get("/summary")
 def summary(request: Request, db: Session = Depends(get_db)):
     get_current_user(request)
+    _sync_keysight_assets(db)
     counts = {"total": 0, "ok": 0, "due_soon": 0, "overdue": 0, "failed": 0, "never": 0}
     for a in db.query(CalibrationAsset).filter(CalibrationAsset.active.is_(True)).all():
         counts["total"] += 1
@@ -287,19 +298,25 @@ def list_assets(
     db: Session = Depends(get_db),
 ):
     get_current_user(request)
+    _sync_keysight_assets(db)
     query = db.query(CalibrationAsset)
     if not include_inactive:
         query = query.filter(CalibrationAsset.active.is_(True))
     if project:
         query = query.filter(CalibrationAsset.project_name == project.strip())
     if q and q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(
-            CalibrationAsset.asset_name.ilike(like)
-            | CalibrationAsset.asset_tag.ilike(like)
-            | CalibrationAsset.serial_number.ilike(like)
-            | CalibrationAsset.model.ilike(like)
+        from ..utils.text_search import columns_match_query
+
+        match = columns_match_query(
+            q,
+            CalibrationAsset.asset_name,
+            CalibrationAsset.asset_tag,
+            CalibrationAsset.serial_number,
+            CalibrationAsset.model,
+            CalibrationAsset.project_name,
         )
+        if match is not None:
+            query = query.filter(match)
     rows = [_asset_out(a) for a in query.order_by(CalibrationAsset.asset_name).all()]
     if status:
         rows = [r for r in rows if r["status"] == status]
@@ -716,22 +733,8 @@ async def import_indysoft(
     errors: list[dict] = []
 
     # Look assets up in memory: one query for the whole file instead of several per row.
-    by_name: dict[str, CalibrationAsset] = {}
-    by_tag: dict[str, CalibrationAsset] = {}
-    by_serial: dict[str, CalibrationAsset] = {}
+    assets_now = db.query(CalibrationAsset).all()
     seen_records: dict[int, set] = {}
-
-    def _index_asset(a: CalibrationAsset) -> None:
-        for key in (_norm_name(a.asset_name), _norm_name(a.indysoft_id)):
-            if key:
-                by_name.setdefault(key, a)
-        if a.asset_tag:
-            by_tag.setdefault(a.asset_tag, a)
-        if a.serial_number:
-            by_serial.setdefault(a.serial_number, a)
-
-    for existing_asset in db.query(CalibrationAsset).all():
-        _index_asset(existing_asset)
 
     for index, row in enumerate(reader, start=2):
         try:
@@ -748,11 +751,9 @@ async def import_indysoft(
 
             tag = pick(row, "asset tag", "tag")
             serial = pick(row, "serial number", "serial", "sn")
-            asset = by_name.get(_norm_name(name))
-            if not asset and tag:
-                asset = by_tag.get(tag)
-            if not asset and serial:
-                asset = by_serial.get(serial)
+            from ..utils.keysight_calibration import find_asset_for_import
+
+            asset = find_asset_for_import(assets_now, name, serial, tag)
             if not asset:
                 asset = CalibrationAsset(
                     asset_name=name,
@@ -769,7 +770,7 @@ async def import_indysoft(
                 db.add(asset)
                 db.flush()
                 assets_created += 1
-                _index_asset(asset)
+                assets_now.append(asset)
 
             seen = seen_records.get(asset.asset_id)
             if seen is None:

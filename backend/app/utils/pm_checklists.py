@@ -341,11 +341,17 @@ def get_pm_types(test_area: str | None, project_name: str | None = None) -> list
     """PM types configured for a test area (and project, for ICT fixtures).
 
     Keysight / 3070 also has Monthly PM (DOC-001523). Calibration is separate (6-month cycle).
+    Weekly stays in this list so it can still be recorded. It does not count as overdue.
     """
     family = _family(test_area)
     if not family or not _project_allows_family(family, project_name):
         return []
     return [pm_type for pm_type in PM_TYPES if pm_type in _CHECKLISTS[family]]
+
+
+def compliance_pm_types(test_area: str | None, project_name: str | None = None) -> list[str]:
+    """PM types that decide overdue, due soon, and the fixture list columns."""
+    return [pm_type for pm_type in get_pm_types(test_area, project_name) if pm_type != "weekly"]
 
 
 def normalize_pm_cadence_override(value: str | None) -> str | None:
@@ -363,14 +369,35 @@ def normalize_pm_cadence_override(value: str | None) -> str | None:
 
 
 def resolve_fixture_pm_types(fixture) -> list[str]:
-    """PM types for a fixture, honoring Super Admin cadence override when set."""
+    """Compliance PM types for a fixture. Weekly never counts as overdue.
+
+    A Super Admin biweekly or monthly override still replaces the family schedule.
+    A weekly override does not: the fixture stays on biweekly and/or monthly.
+    """
+    area = getattr(fixture, "test_area", None)
+    project = getattr(fixture, "project_name", None)
+    family_types = get_pm_types(area, project)
+    if not family_types:
+        family = _family(area)
+        if not family or not _project_allows_family(family, project):
+            return []
     override = normalize_pm_cadence_override(getattr(fixture, "pm_cadence_override", None))
-    if not override:
-        return get_pm_types(getattr(fixture, "test_area", None), getattr(fixture, "project_name", None))
-    family = _family(getattr(fixture, "test_area", None))
-    if not family or not _project_allows_family(family, getattr(fixture, "project_name", None)):
-        return []
-    return [override]
+    if override in ("biweekly", "monthly"):
+        return [override]
+    return compliance_pm_types(area, project)
+
+
+def recordable_pm_types(fixture) -> list[str]:
+    """PM types a user can still complete, including optional weekly."""
+    area = getattr(fixture, "test_area", None)
+    project = getattr(fixture, "project_name", None)
+    family_types = get_pm_types(area, project)
+    compliance = resolve_fixture_pm_types(fixture)
+    types = []
+    for pm_type in [*compliance, *family_types]:
+        if pm_type not in types:
+            types.append(pm_type)
+    return types
 
 
 def _borrow_family_checklist(family: str, pm_type: str) -> tuple[dict | None, str | None]:

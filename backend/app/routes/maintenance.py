@@ -30,6 +30,7 @@ from ..utils.pm_checklists import (
     RESULT_VALUES,
     get_checklist,
     get_pm_types,
+    recordable_pm_types,
     resolve_fixture_pm_types,
 )
 from ..utils.app_settings import get_setting
@@ -190,6 +191,7 @@ def _serialize_fixture(fixture: models.Fixture, assignees: dict[int, str] | None
         "pm_cadence_override": getattr(fixture, "pm_cadence_override", None) or None,
         "pm_types": resolve_fixture_pm_types(fixture),
         "pm_types_default": get_pm_types(fixture.test_area, fixture.project_name),
+        "recordable_pm_types": recordable_pm_types(fixture),
     }
 
 
@@ -426,11 +428,13 @@ def _fixture_pm(
         for pm_type in pm_types
     }
     suppress = pm_suppress_state(fixture) if pm_types else None
+    recordable = recordable_pm_types(fixture)
     if suppress:
         for entry in status.values():
             entry["state"] = suppress
         return {
             "pm_types": pm_types,
+            "recordable_pm_types": recordable,
             "status": status,
             "state": suppress,
             "days_until_due": None,
@@ -439,6 +443,7 @@ def _fixture_pm(
     due_days = [e["days_until_due"] for e in status.values() if e["days_until_due"] is not None]
     return {
         "pm_types": pm_types,
+        "recordable_pm_types": recordable,
         "status": status,
         "state": worst["state"] if worst else None,
         "days_until_due": min(due_days) if due_days else None,
@@ -776,14 +781,9 @@ def list_all_pm_records(
     if result:
         query = query.filter(record_model.overall_result == result.strip().lower())
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        query = query.filter(
-            or_(
-                models.Fixture.fixture_name.ilike(pattern),
-                models.Employee.employee_name.ilike(pattern),
-                models.Fixture.production_line.ilike(pattern),
-            )
-        )
+        from ..utils.fixture_search import fixture_search_filter
+
+        query = query.filter(fixture_search_filter(q, models.Fixture, models.Employee.employee_name))
 
     total = query.count()
     failed = query.filter(record_model.overall_result == "failed").count()
@@ -901,11 +901,11 @@ def create_pm_record(
 
     pm_type = payload.pm_type.strip().lower()
     label = PM_TYPE_LABELS.get(pm_type, pm_type)
-    allowed = resolve_fixture_pm_types(fixture)
+    allowed = recordable_pm_types(fixture)
     if pm_type not in allowed:
         raise HTTPException(
             status_code=400,
-            detail=f"{label} is not the active cadence for this fixture",
+            detail=f"{label} is not available for this fixture",
         )
     checklist = get_checklist(
         pm_type,

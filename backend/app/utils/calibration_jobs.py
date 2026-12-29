@@ -23,15 +23,17 @@ def _plural(n: int, word: str) -> str:
 
 
 def collect_calibration_attention(db, today: date | None = None, window_days: int = 30):
-    """(overdue, failed, due_soon) lists of (asset, latest_record, days_until_due), worst first."""
+    """(overdue, failed, due_soon, never) lists. Never-calibrated assets have no record."""
     from ..models_calibration import CalibrationAsset
-    from ..routes.calibration import _latest
+    from ..routes.calibration import _latest, _sync_keysight_assets
 
+    _sync_keysight_assets(db)
     today = today or date.today()
-    overdue, failed, due_soon = [], [], []
+    overdue, failed, due_soon, never = [], [], [], []
     for asset in db.query(CalibrationAsset).filter(CalibrationAsset.active.is_(True)).all():
         latest = _latest(asset)
         if latest is None:
+            never.append((asset, None, None))
             continue
         days = (latest.next_due_date - today).days
         if latest.result == "failed":
@@ -42,7 +44,8 @@ def collect_calibration_attention(db, today: date | None = None, window_days: in
             due_soon.append((asset, latest, days))
     for bucket in (overdue, failed, due_soon):
         bucket.sort(key=lambda t: t[2])
-    return overdue, failed, due_soon
+    never.sort(key=lambda t: t[0].asset_name)
+    return overdue, failed, due_soon, never
 
 
 def _line(asset, record, days: int, failed: bool) -> str:
@@ -67,8 +70,8 @@ def send_calibration_reminders(db, today: date | None = None) -> int:
         logger.info("[CALIBRATION] Weekly reminders are turned off.")
         return 0
     window = setting_int(db, "calibration_reminder_days")
-    overdue, failed, due_soon = collect_calibration_attention(db, today, window)
-    if not (overdue or failed or due_soon):
+    overdue, failed, due_soon, never = collect_calibration_attention(db, today, window)
+    if not (overdue or failed or due_soon or never):
         logger.info("[CALIBRATION] Nothing needs attention.")
         return 0
 
@@ -78,6 +81,7 @@ def send_calibration_reminders(db, today: date | None = None) -> int:
             overdue and f"{len(overdue)} overdue",
             failed and f"{len(failed)} failed",
             due_soon and f"{len(due_soon)} due within {window} days",
+            never and f"{len(never)} never calibrated",
         )
         if text
     ]
@@ -86,6 +90,7 @@ def send_calibration_reminders(db, today: date | None = None) -> int:
         [_line(a, r, d, False) for a, r, d in overdue]
         + [_line(a, r, d, True) for a, r, d in failed]
         + [_line(a, r, d, False) for a, r, d in due_soon]
+        + [f"{asset.asset_name} — never calibrated" for asset, _record, _days in never]
     )
     message = f"{'; '.join(_trim(lines))}. Open Calibration to schedule or record them."
     email_on = setting_enabled(db, "calibration_reminder_emails")

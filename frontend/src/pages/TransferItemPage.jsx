@@ -7,6 +7,7 @@ import PageLoadingState from "../components/PageLoadingState";
 import { useNotifications } from "../contexts/NotificationContext";
 import { apiErrorMessage } from "../utils/apiError";
 import { siblingFixtureAreas } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 const MIN_SEARCH_LENGTH = 2;
 
@@ -109,9 +110,10 @@ export default function TransferItemPage() {
     const q = searchTerm.trim().toLowerCase();
     if (q.length < MIN_SEARCH_LENGTH) return [];
     const rows = inventoryItems.filter((item) => {
-      const name = (item.item_name || "").toLowerCase();
-      const part = (item.item_part_number || "").toLowerCase();
-      return name.includes(q) || part.includes(q);
+      return textMatchesSearch(
+        [item.item_name, item.item_part_number, item.project_name, item.test_area, item.item_family],
+        searchTerm
+      );
     });
     rows.sort((a, b) => {
       const byName = (a.item_name || "").localeCompare(b.item_name || "");

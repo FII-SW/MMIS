@@ -47,16 +47,10 @@ function FixtureCalibrationPanel({ fixture, onOpen }) {
     setLoading(true);
     setError("");
     try {
-      const params = { project: "Keysight" };
-      if (fixture.fixture_name) params.q = fixture.fixture_name;
-      const res = await API.get("/calibration/assets", { params });
-      let list = res.data || [];
-      let matched = matchCalibrationAsset(fixture, list);
-      if (!matched && (fixture.fixture_serial_number || fixture.asset_tag)) {
-        const broader = await API.get("/calibration/assets", { params: { project: "Keysight" } });
-        matched = matchCalibrationAsset(fixture, broader.data || []);
-      }
-      setAsset(matched);
+      // Load the whole Keysight list. A name search can miss "KEYSIGHT 3070 31"
+      // when the fixture is Keysight_3070_31, and a shared line tag must not pick another system.
+      const res = await API.get("/calibration/assets", { params: { project: "Keysight" } });
+      setAsset(matchCalibrationAsset(fixture, res.data || []));
     } catch (err) {
       setError(apiErrorMessage(err, "Could not load calibration."));
       setAsset(null);
@@ -224,6 +218,7 @@ export default function MaintenanceFixtureDetailPage() {
   const [pmRecords, setPmRecords] = useState([]);
   const [spareParts, setSpareParts] = useState([]);
   const [openIssues, setOpenIssues] = useState([]);
+  const [fixtureTickets, setFixtureTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const viewOnly = isViewerUser();
@@ -231,9 +226,14 @@ export default function MaintenanceFixtureDetailPage() {
 
   // Keysight keeps both: Monthly PM (checklist) and Calibration (6-month cycle).
   const pmTypes = pmStatus?.pm_types || [];
+  const recordableTypes = pmStatus?.recordable_pm_types || pmTypes;
+  const optionalWeekly = recordableTypes.includes("weekly") && !pmTypes.includes("weekly");
   const tabs = [
     { id: "details", label: "Details" },
-    ...pmTypes.map((type) => ({ id: type, label: pmTypeLabel(type) })),
+    ...recordableTypes.map((type) => ({
+      id: type,
+      label: type === "weekly" ? "Weekly PM (optional)" : pmTypeLabel(type),
+    })),
     ...(keysight ? [{ id: "calibration", label: "Calibration" }] : []),
     { id: "history", label: `PM History (${pmRecords.length})` },
     { id: "spare-parts", label: `Spare Parts (${spareParts.length})` },
@@ -257,11 +257,15 @@ export default function MaintenanceFixtureDetailPage() {
       API.get(`/maintenance/fixtures/${fixture_id}/pm-records`),
       API.get(`/maintenance/fixtures/${fixture_id}/spare-parts`),
       API.get("/maintenance/issues", { params: { fixture_id, status: "open" } }).catch(() => ({ data: [] })),
-    ]).then(([statusRes, recordsRes, partsRes, issuesRes]) => {
+      API.get("/tickets/", { params: { fixture_id } }).catch(() => ({ data: [] })),
+    ]).then(([statusRes, recordsRes, partsRes, issuesRes, ticketsRes]) => {
       setPmStatus(statusRes.data);
       setPmRecords(recordsRes.data || []);
       setSpareParts(partsRes.data || []);
       setOpenIssues(issuesRes.data || []);
+      setFixtureTickets(
+        (ticketsRes.data || []).filter((ticket) => ticket.status === "open" || ticket.status === "in_progress")
+      );
     });
   }, [fixture_id]);
 
@@ -389,16 +393,53 @@ export default function MaintenanceFixtureDetailPage() {
               </span>
             </div>
           </div>
-          {!viewOnly && (
+          <div className="flex shrink-0 flex-wrap gap-2">
             <button
               type="button"
-              onClick={handleRequestPart}
-              className="shrink-0 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600"
+              onClick={() =>
+                window.open(
+                  `/dashboard/tickets?fixture=${fixture.fixture_id}&new=1`,
+                  "_blank",
+                  "noopener,noreferrer"
+                )
+              }
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700"
             >
-              Request spare part
+              Open ticket
             </button>
-          )}
+            {!viewOnly && (
+              <button
+                type="button"
+                onClick={handleRequestPart}
+                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600"
+              >
+                Request spare part
+              </button>
+            )}
+          </div>
         </div>
+
+        {fixtureTickets.length > 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <p className="text-xs font-semibold uppercase text-gray-500">Open tickets</p>
+            <div className="mt-2 space-y-1">
+              {fixtureTickets.map((ticket) => (
+                <button
+                  key={ticket.ticket_id}
+                  type="button"
+                  onClick={() =>
+                    window.open(`/dashboard/tickets?ticket=${ticket.ticket_id}`, "_blank", "noopener,noreferrer")
+                  }
+                  className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700"
+                >
+                  <span className="font-semibold text-blue-700 dark:text-blue-300">T-{ticket.ticket_id}</span>
+                  <span className="text-gray-700 dark:text-gray-200"> · {ticket.title}</span>
+                  <span className="text-xs text-gray-400"> · {ticket.status.replace("_", " ")}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {nextAction && !viewOnly && activeTab !== nextAction.type && (
           <div
@@ -462,10 +503,27 @@ export default function MaintenanceFixtureDetailPage() {
                 onStart={viewOnly ? null : () => setActiveTab(type)}
               />
             ))}
+            {optionalWeekly && (
+              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Weekly PM</p>
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                  Optional. Weekly does not count as overdue. Biweekly and monthly are the required schedule.
+                </p>
+                {!viewOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("weekly")}
+                    className="mt-3 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Record Weekly PM
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            PM checklists are configured for FBT (weekly, biweekly), BSI (weekly, biweekly, monthly), ICT (monthly), and Keysight (monthly).
+            Required PMs are FBT biweekly, BSI biweekly and monthly, ICT monthly, and Keysight monthly. Weekly PM can still be recorded and does not count as overdue.
           </p>
         )}
 
@@ -508,13 +566,13 @@ export default function MaintenanceFixtureDetailPage() {
                 }}
               />
             )}
-            {pmTypes.includes(activeTab) && viewOnly && (
+            {recordableTypes.includes(activeTab) && viewOnly && (
               <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
                 👁 You have view-only access, so you can&apos;t record PMs. The status is shown above and past PMs are in
                 PM History.
               </p>
             )}
-            {pmTypes.includes(activeTab) && !viewOnly && (
+            {recordableTypes.includes(activeTab) && !viewOnly && (
               <PMChecklistForm
                 key={activeTab}
                 fixture={{

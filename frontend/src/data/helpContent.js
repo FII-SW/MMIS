@@ -3,6 +3,7 @@
  */
 import { getProjects, DEFAULT_PROJECTS } from "../utils/projects";
 import { DEFAULT_TEST_AREAS } from "../utils/testAreas";
+import { textMatchesSearch } from "../utils/searchText";
 
 /** Projects that skip test area selection in Request and Restock. */
 export const SKIP_TEST_AREA_PROJECTS = ["IC Programming", "Hi-Lo", "Flying Probe", "Development"];
@@ -200,8 +201,8 @@ export const HELP_ARTICLES = [
           "Select Test Area, for example FBT_Mobo. Projects without test areas skip this step.",
           "Select Fixture: the list shows the most urgent first. Search by fixture name, asset tag, serial, line, or manufacturer, or tap a status button (Overdue, Due soon, Paused…) to filter.",
           "Admins can click Edit asset, serial, line to change those fields for the fixtures on the list. Asset tag and serial are typed per fixture. The same line or manufacturer can be applied to several selected fixtures.",
-          "Click Open on the fixture (or click its Weekly / Biweekly / Monthly status to go straight to that checklist).",
-          "Click Record Weekly PM (or the PM type you are doing).",
+          "Click Open on the fixture (or click its Biweekly / Monthly status to go straight to that checklist).",
+          "Click Record Biweekly PM or Record Monthly PM. Weekly PM is optional and does not count as overdue.",
           "FBT and BSI PMs start with Maintenance details (all required): choose Preventive or Corrective, enter the Activation counter, enter the Downtime while performing maintenance in minutes (0 if none), and say whether any commodity was replaced. If yes, describe its condition and location.",
           "Mark every task Passed, Failed, or N/A. Use Mark all passed when everything is OK, then change any that failed.",
           "If a task failed, write what you found or fixed in Notes (required).",
@@ -330,7 +331,7 @@ export const HELP_ARTICLES = [
         heading: "Status colours",
         steps: [
           "🔴 Overdue: a work week (or month) ended without the PM, or the last PM for that type Failed. It stays overdue until a later PM passes. Do it first.",
-          "🟡 Due soon: due within the next 7 days (Monthly) or by the end of this work week (Weekly).",
+          "🟡 Due soon: due within the next 7 days (Monthly) or by the end of this work week (Biweekly).",
           "⚪ Never done: no PM recorded yet and the first one is not due yet.",
           "🟢 Up to date: already done for this period; next due is about one month (or one week) from that date.",
           "⚫ PM paused: fixture manually paused; not counted as overdue.",
@@ -341,9 +342,9 @@ export const HELP_ARTICLES = [
       {
         heading: "Which PMs apply",
         steps: [
-          "FBT test areas (FBT_Mobo, FBT_Agora): Weekly PM once every work week (Monday–Sunday), and Biweekly PM within 2 work weeks (done in WW38 → due by the end of WW40).",
-          "BSI test areas (BSI_Mobo): Weekly, Biweekly, and Monthly PM. The checklist is the same for all three; only how often it is due changes.",
-          "A Biweekly PM also counts as that week’s Weekly PM. A Monthly PM also counts for Weekly and Biweekly — no need to do all three on the same day.",
+          "FBT test areas (FBT_Mobo, FBT_Agora): Biweekly PM within 2 work weeks (done in WW38 → due by the end of WW40). Weekly PM can still be recorded and does not count as overdue.",
+          "BSI test areas (BSI_Mobo): Biweekly and Monthly PM are required. The checklist is the same; only how often it is due changes. Weekly PM can still be recorded and does not count as overdue.",
+          "A Monthly PM also counts for Biweekly — no need to do both on the same day. A Weekly PM does not replace Biweekly or Monthly.",
           "Monthly PM is due one calendar month after the last completed date (done on the 5th → next due on the 5th next month). Completing early does not push the next due almost two months out.",
           "ICT_Mobo / ICT_Agora (board projects): Monthly GL6 ICT Fixtures PM. Not used on IC Programming, Keysight, or Flying Probe.",
           "Keysight / 3070: Monthly Keysight i3070 System PM (DOC-001523) and Calibration (6-month cycle).",
@@ -539,7 +540,10 @@ export const HELP_ARTICLES = [
         heading: "Fixture Maintenance",
         steps: [
           "Fixture Maintenance → Keysight → 3070 → open Keysight_3070_01 … _70.",
+          "The fixture list shows Calibration status next to Monthly PM. Click it to open that system's calibration record.",
           "Open Monthly PM for the i3070 checklist (DOC-001523), and the Calibration tab for the 6-month calibration cycle.",
+          "Keysight systems are added to Calibration automatically. Systems with no calibration yet stay on the weekly reminder until a record is saved.",
+          "When a vendor certificate serial cannot be checked, confirm it belongs to this system before saving.",
           "Parts taken from stock deduct from Keysight inventory.",
         ],
       },
@@ -758,7 +762,7 @@ export const HELP_ARTICLES = [
       "Below it, switch between All PMs, Failed (with the failed tasks) and Overdue (due date, days overdue, last done). Click a fixture to open it.",
       "Click Download CSV on the summary or on the list to export it to Excel.",
       "Admins also see “By person”: PMs each person did, their pass rate, how many fixtures are assigned to them, how many are overdue and their On track %. Sort it or download it as CSV. The Overdue list shows who each fixture is assigned to.",
-      "Note: paused fixtures are never counted as overdue, and a biweekly PM also counts for the weekly PM on FBT fixtures.",
+      "Note: paused fixtures are never counted as overdue. Weekly PM does not count as overdue; Biweekly and Monthly do.",
     ],
     links: [
       { label: "Open Reports", path: "/dashboard/reports" },
@@ -1061,25 +1065,24 @@ function articleMatchesRoute(article, pathname) {
 
 function articleMatchesQuery(article, query) {
   if (!query.trim()) return true;
-  const q = query.trim().toLowerCase();
   const branchText = (article.branches || [])
     .flatMap((b) => [b.label, b.description, ...(b.steps || [])])
     .join(" ");
   const sectionText = (article.sections || [])
     .flatMap((s) => [s.heading, ...(s.steps || [])])
     .join(" ");
-  const haystack = [
-    article.title,
-    article.summary,
-    ...(article.steps || []),
-    sectionText,
-    branchText,
-    ...(article.keywords || []),
-    ...(article.showProjects ? DEFAULT_PROJECTS : []),
-  ]
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(q);
+  return textMatchesSearch(
+    [
+      article.title,
+      article.summary,
+      ...(article.steps || []),
+      sectionText,
+      branchText,
+      ...(article.keywords || []),
+      ...(article.showProjects ? DEFAULT_PROJECTS : []),
+    ],
+    query
+  );
 }
 
 export function getContextualArticles(pathname, role) {

@@ -4,6 +4,7 @@ import { smartBack } from "../utils/navigation";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { FLOW_GROUPS, USER_FLOWS } from "../data/userFlows";
 import { isAdminUser, isViewerUser } from "../utils/auth";
+import { textMatchesSearch } from "../utils/searchText";
 
 function canOpen(who) {
   if (who === "everyone") return true;
@@ -62,9 +63,10 @@ export default function HowItWorksPage() {
     const q = query.trim().toLowerCase();
     if (!q) return USER_FLOWS;
     return USER_FLOWS.filter((flow) =>
-      [flow.title, flow.summary, flow.whoLabel, flow.note, ...flow.steps.flatMap((step) => [step.title, step.detail])]
-        .filter(Boolean)
-        .some((text) => text.toLowerCase().includes(q))
+      textMatchesSearch(
+        [flow.title, flow.summary, flow.whoLabel, flow.note, ...flow.steps.flatMap((step) => [step.title, step.detail])],
+        query
+      )
     );
   }, [query]);
 
