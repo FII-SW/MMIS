@@ -10,6 +10,7 @@ from app.utils.pm_checklists import (
     compliance_pm_types,
     get_checklist,
     get_pm_types,
+    recordable_pm_types,
     is_bsi_test_area,
     is_fbt_test_area,
     is_ict_test_area,
@@ -108,6 +109,17 @@ class TestPMChecklists(unittest.TestCase):
         self.assertGreater(len(agora["items"]), 1)
         self.assertFalse(other["customized"])
         self.assertGreater(len(other["items"]), 1)
+
+    def test_customized_pm_is_recordable_and_starts_empty(self):
+        from types import SimpleNamespace
+
+        fixture = SimpleNamespace(test_area="ICT_Mobo", project_name="Bondi Beach", pm_cadence_override=None)
+        self.assertEqual(recordable_pm_types(fixture)[-1], "custom")
+        empty = get_checklist("custom", "ICT_Mobo", project_name="Bondi Beach")
+        self.assertEqual(empty["items"], [])
+        self.assertFalse(empty["requires_board"])
+        self.assertFalse(empty["customized"])
+        self.assertIsNone(get_checklist("custom", "TOOLS", project_name="Bondi Beach"))
 
 
 if __name__ == "__main__":

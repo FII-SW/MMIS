@@ -3,6 +3,7 @@ export const PM_TYPE_LABELS = {
   biweekly: "Biweekly PM",
   monthly: "Monthly PM",
   quarterly: "Quarterly PM",
+  custom: "Customized PM",
 };
 
 export function pmTypeLabel(pmType) {

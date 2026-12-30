@@ -78,7 +78,7 @@ class TestFixturePM(unittest.TestCase):
         latest_map = {(1, "weekly"): _latest(1), (1, "biweekly"): _latest(20, pm_type="biweekly")}
         pm = _fixture_pm(fixture, latest_map, NOW)
         self.assertEqual(pm["pm_types"], ["biweekly"])
-        self.assertEqual(pm["recordable_pm_types"], ["biweekly", "weekly"])
+        self.assertEqual(pm["recordable_pm_types"], ["biweekly", "weekly", "custom"])
         self.assertEqual(pm["state"], "overdue")
         self.assertEqual(pm["days_until_due"], -4)
 
@@ -135,6 +135,8 @@ class TestFixturePM(unittest.TestCase):
         fixture = SimpleNamespace(fixture_id=3, test_area="BSI_Mobo")
         pm = _fixture_pm(fixture, {}, NOW)
         self.assertEqual(pm["pm_types"], ["biweekly", "monthly"])
+        self.assertIn("custom", pm["recordable_pm_types"])
+        self.assertNotIn("custom", pm["pm_types"])
         self.assertEqual(pm["state"], "never")
 
     def test_paused_fixture_is_never_overdue(self):

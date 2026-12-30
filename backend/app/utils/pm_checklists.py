@@ -11,6 +11,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 PM_TYPES = ("weekly", "biweekly", "monthly", "quarterly")
+CUSTOM_PM_TYPE = "custom"
 PM_INTERVAL_DAYS = {"weekly": 7, "biweekly": 14, "monthly": 30, "quarterly": 90}
 # A PM counts as "due soon" once it is within this many days of its due date (see pm_schedule:
 # due dates fall on the last day of a work week / month / quarter, so 7 = "due this week").
@@ -22,6 +23,7 @@ PM_TYPE_LABELS = {
     "biweekly": "Biweekly PM",
     "monthly": "Monthly PM",
     "quarterly": "Quarterly PM",
+    "custom": "Customized PM",
 }
 # Recording the key PM type also completes the listed types
 # (FBT biweekly includes every weekly task; BSI monthly includes weekly and biweekly).
@@ -399,6 +401,8 @@ def recordable_pm_types(fixture) -> list[str]:
     for pm_type in [*compliance, *family_types]:
         if pm_type not in types:
             types.append(pm_type)
+    if types and CUSTOM_PM_TYPE not in types:
+        types.append(CUSTOM_PM_TYPE)
     return types
 
 
@@ -577,6 +581,61 @@ def _apply_saved(config: dict, saved: dict) -> dict:
     return config
 
 
+def _checklist_payload(pm_type: str, config: dict, project_name, test_area, customized: bool, borrowed_from=None) -> dict:
+    sections = [
+        {
+            "name": section,
+            "items": [{"id": item_id, "task": task} for item_id, task in tasks],
+        }
+        for section, tasks in config.get("sections") or []
+    ]
+    items = [
+        {"id": item["id"], "section": section["name"], "task": item["task"]}
+        for section in sections
+        for item in section["items"]
+    ]
+    return {
+        "pm_type": pm_type,
+        "label": PM_TYPE_LABELS.get(pm_type, pm_type),
+        "title": config["title"],
+        "description": config.get("description"),
+        "summary": config["summary"],
+        "reference": config.get("reference"),
+        "note": config.get("note") or "",
+        "indysoft_note": INDYSOFT_NOTE,
+        "interval_days": PM_INTERVAL_DAYS.get(pm_type),
+        "items": items,
+        "sections": sections,
+        "project_name": (project_name or "").strip() or None,
+        "test_area": (test_area or "").strip() or None,
+        "customized": customized,
+        "requires_details": bool(config.get("details")),
+        "requires_board": pm_type != CUSTOM_PM_TYPE,
+        "maintenance_types": [{"value": k, "label": v} for k, v in MAINTENANCE_TYPES.items()],
+        "borrowed_checklist": bool(borrowed_from),
+        "borrowed_from": borrowed_from,
+    }
+
+
+def _custom_checklist(test_area: str | None, db, project_name: str | None) -> dict:
+    """Project checklist for extra or everyday PM. Empty until that project saves tasks."""
+    config = {
+        "title": "Customized PM",
+        "description": "Extra or everyday PM for this project and test area.",
+        "summary": "Record this checklist when the work is done. It does not change the scheduled PM due date.",
+        "reference": None,
+        "note": "",
+        "details": False,
+        "sections": [],
+    }
+    saved = _saved_project_body(db, project_name, test_area, CUSTOM_PM_TYPE)
+    if saved:
+        config = _apply_saved(config, saved)
+    return _checklist_payload(
+        CUSTOM_PM_TYPE, config, project_name, test_area, customized=bool(saved)
+    )
+
+
 def get_checklist(
     pm_type: str,
     test_area: str | None,
@@ -594,6 +653,8 @@ def get_checklist(
     family = _family(test_area)
     if not family or not _project_allows_family(family, project_name):
         return None
+    if pm_type == CUSTOM_PM_TYPE:
+        return _custom_checklist(test_area, db, project_name)
     config = _CHECKLISTS.get(family, {}).get(pm_type)
     borrowed_from = None
     if config:
@@ -617,37 +678,4 @@ def get_checklist(
     if saved:
         config = _apply_saved(config, saved)
 
-    sections = [
-        {
-            "name": section,
-            "items": [{"id": item_id, "task": task} for item_id, task in tasks],
-        }
-        for section, tasks in config["sections"]
-    ]
-    items = [
-        {"id": item["id"], "section": section["name"], "task": item["task"]}
-        for section in sections
-        for item in section["items"]
-    ]
-
-    return {
-        "pm_type": pm_type,
-        "label": PM_TYPE_LABELS.get(pm_type, pm_type),
-        "title": config["title"],
-        "description": config.get("description"),
-        "summary": config["summary"],
-        "reference": config["reference"],
-        "note": config["note"],
-        "indysoft_note": INDYSOFT_NOTE,
-        "interval_days": PM_INTERVAL_DAYS.get(pm_type, 30),
-        "items": items,
-        "sections": sections,
-        "project_name": (project_name or "").strip() or None,
-        "test_area": (test_area or "").strip() or None,
-        "customized": customized,
-        # Maintenance type, activation counter, commodity replacement and downtime are required.
-        "requires_details": bool(config.get("details")),
-        "maintenance_types": [{"value": k, "label": v} for k, v in MAINTENANCE_TYPES.items()],
-        "borrowed_checklist": bool(borrowed_from),
-        "borrowed_from": borrowed_from,
-    }
+    return _checklist_payload(pm_type, config, project_name, test_area, customized, borrowed_from)

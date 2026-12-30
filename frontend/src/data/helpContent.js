@@ -214,6 +214,7 @@ export const HELP_ARTICLES = [
           "Click Open on the fixture (or click its Biweekly / Monthly status to go straight to that checklist).",
           "Click Record Biweekly PM or Record Monthly PM. Weekly PM can still be recorded and does not count as overdue.",
           "To change the tasks, click Edit checklist, update the list, then Save checklist. That saved list is used on every fixture in the same project and test area, for example every Bondi Beach FBT_Mobo fixture. You can edit the list again later.",
+          "Customized PM is a separate tab for everyday or extra checks. Save that list once for the project and test area, then record it on any matching fixture. Customized PM does not change the monthly, biweekly, or weekly due date.",
           "FBT and BSI PMs start with Maintenance details (all required): choose Preventive or Corrective, enter the Activation counter, enter the Downtime while performing maintenance in minutes (0 if none), and say whether any commodity was replaced. If yes, describe its condition and location.",
           "Mark every task Passed, Failed, or N/A. Use Mark all passed when everything is OK, then change any that failed.",
           "If a task failed, write what you found or fixed in Notes (required).",

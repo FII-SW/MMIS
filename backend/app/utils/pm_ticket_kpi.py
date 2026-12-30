@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import models
 
 PM_POINTS = 5
-PM_TYPE_LABELS = {"weekly": "Weekly", "biweekly": "Biweekly", "monthly": "Monthly"}
+PM_TYPE_LABELS = {"weekly": "Weekly", "biweekly": "Biweekly", "monthly": "Monthly", "custom": "Customized"}
 
 
 def _now():

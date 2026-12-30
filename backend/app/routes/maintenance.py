@@ -1130,6 +1130,11 @@ def create_pm_record(
             status_code=400,
             detail=f"{label} is not configured for test area '{fixture.test_area}'",
         )
+    if not checklist["items"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Add tasks to the customized checklist and save it before recording this PM.",
+        )
 
     expected_ids = {item["id"] for item in checklist["items"]}
     submitted = {}
@@ -1165,14 +1170,15 @@ def create_pm_record(
     if board_shot and not board_shot.startswith("/uploads/board_test_screenshots/"):
         raise HTTPException(status_code=400, detail="Invalid board test screenshot")
     board_missing = []
-    if not board_serial:
-        board_missing.append("Board serial number")
-    if not board_gpn:
-        board_missing.append("GPN number")
-    if not board_status:
-        board_missing.append("Board Pass/Fail status")
-    if not board_shot:
-        board_missing.append("Screenshot of the board test record")
+    if checklist.get("requires_board", True):
+        if not board_serial:
+            board_missing.append("Board serial number")
+        if not board_gpn:
+            board_missing.append("GPN number")
+        if not board_status:
+            board_missing.append("Board Pass/Fail status")
+        if not board_shot:
+            board_missing.append("Screenshot of the board test record")
     if board_missing:
         raise HTTPException(
             status_code=400,

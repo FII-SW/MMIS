@@ -523,7 +523,7 @@ export default function MaintenanceFixtureDetailPage() {
           </div>
         ) : (
           <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            Required PMs are FBT biweekly, BSI biweekly and monthly, ICT monthly, and Keysight monthly. Weekly PM can still be recorded and does not count as overdue.
+            Required PMs are FBT biweekly, BSI biweekly and monthly, ICT monthly, and Keysight monthly. Weekly PM and Customized PM can still be recorded and do not count as overdue.
           </p>
         )}
 

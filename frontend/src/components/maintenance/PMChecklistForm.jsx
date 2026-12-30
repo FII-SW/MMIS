@@ -167,6 +167,8 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
   const answered = Object.keys(results).length;
   const hasFailure = Object.values(results).includes("failed");
   const requiresDetails = Boolean(checklist?.requires_details);
+  const requiresBoard = checklist?.requires_board !== false;
+  const customPm = pmType === "custom";
 
   const detailsError = () => {
     if (!details.maintenanceType) return "Select the maintenance type: Preventive or Corrective.";
@@ -226,7 +228,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
       setSubmitError("Notes are required when any task failed.");
       return;
     }
-    const missingBoard = boardError();
+    const missingBoard = requiresBoard ? boardError() : "";
     if (missingBoard) {
       showBoardError(missingBoard);
       return;
@@ -238,10 +240,12 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
       notes: notes.trim() || null,
       parts_replaced: partsReplaced.trim() || null,
       parts: stockParts,
-      board_serial_number: board.serial.trim(),
-      board_gpn: board.gpn.trim(),
-      board_test_status: board.status,
-      board_test_screenshot_url: board.screenshotUrl,
+      ...(requiresBoard && {
+        board_serial_number: board.serial.trim(),
+        board_gpn: board.gpn.trim(),
+        board_test_status: board.status,
+        board_test_screenshot_url: board.screenshotUrl,
+      }),
       ...(requiresDetails && {
         maintenance_type: details.maintenanceType,
         activation_counter: Number(details.activationCounter.trim()),
@@ -318,6 +322,34 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
     );
   }
 
+  if (customPm && totalItems === 0) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{checklist.title}</p>
+              <p className="mt-0.5 text-xs text-blue-800 dark:text-blue-300">{checklist.summary}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingChecklist(true)}
+              className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-700 dark:bg-gray-800 dark:text-blue-200 dark:hover:bg-gray-700"
+            >
+              Edit checklist
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-blue-800 dark:text-blue-300">
+            Add the everyday or extra PM tasks, then save. Every {fixture.project_name} {fixture.test_area} fixture will use that list.
+          </p>
+        </div>
+        <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200">
+          No customized tasks yet. Click Edit checklist, add the tasks, and save. Then you can record Customized PM here.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
@@ -335,9 +367,13 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
           </button>
         </div>
         <p className="mt-2 text-xs text-blue-800 dark:text-blue-300">
-          {checklist.customized
-            ? `This list is saved for every ${fixture.project_name} ${fixture.test_area} fixture.`
-            : `Edit and save to use one list on every ${fixture.project_name} ${fixture.test_area} fixture.`}
+          {customPm
+            ? checklist.customized
+              ? `This customized list is saved for every ${fixture.project_name} ${fixture.test_area} fixture. Recording it does not change the scheduled PM due date.`
+              : `Add the everyday or extra PM tasks, then save. Every ${fixture.project_name} ${fixture.test_area} fixture will use that list.`
+            : checklist.customized
+              ? `This list is saved for every ${fixture.project_name} ${fixture.test_area} fixture.`
+              : `Edit and save to use one list on every ${fixture.project_name} ${fixture.test_area} fixture.`}
         </p>
         {checklist.reference && (
           <p className="mt-2 inline-block rounded bg-orange-200 px-2 py-0.5 text-xs font-semibold text-orange-900 dark:bg-orange-900/50 dark:text-orange-200">
@@ -345,6 +381,12 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
           </p>
         )}
       </div>
+
+      {customPm && totalItems === 0 && (
+        <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200">
+          No customized tasks yet. Click Edit checklist, add the everyday or extra PM tasks, and save. Then you can record Customized PM here.
+        </p>
+      )}
 
       {lastEntry && (
         <p className="text-xs text-gray-600 dark:text-gray-400">
@@ -560,6 +602,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
 
       <PMPartsPicker fixture={fixture} parts={stockParts} onChange={setStockParts} />
 
+      {requiresBoard && (
       <div
         ref={boardSectionRef}
         id="pm-board-validation"
@@ -665,6 +708,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
           </div>
         </div>
       </div>
+      )}
 
       {submitError && <p className="text-sm text-red-600 dark:text-red-400">{submitError}</p>}
 

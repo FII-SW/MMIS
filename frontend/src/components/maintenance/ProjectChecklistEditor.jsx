@@ -13,7 +13,9 @@ const emptySection = () => ({ name: "", items: [emptyTask()] });
 function cloneChecklist(checklist) {
   const sections = (checklist.sections || []).length
     ? checklist.sections
-    : [{ name: "Tasks", items: checklist.items || [] }];
+    : (checklist.items || []).length
+      ? [{ name: "Tasks", items: checklist.items }]
+      : [emptySection()];
   return {
     title: checklist.title || "",
     description: checklist.description || "",
