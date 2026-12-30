@@ -140,7 +140,7 @@ export const USER_FLOWS = [
       { title: "Pick the project", detail: "A red border means that project has overdue PMs. Open overdue shows only those fixtures." },
       { title: "Pick the test area", detail: "Areas with overdue PMs are listed first. FBT, BSI, and ICT each have their own checklists." },
       { title: "Open the fixture", detail: "The banner names the PM that needs recording. Click it to open that checklist. From 1 January 2027, weekly, biweekly, and monthly status start fresh. The first biweekly PM is due 15 January. Older PM records stay in history." },
-      { title: "Fill the checklist and submit", detail: "FBT and BSI PMs also ask for maintenance type, activation counter, downtime, and whether a commodity was replaced." },
+      { title: "Fill the checklist and submit", detail: "FBT and BSI PMs also ask for maintenance type, activation counter, downtime, and whether a commodity was replaced. Edit checklist saves a task list for every fixture in that project and test area." },
     ],
   },
   {

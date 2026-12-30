@@ -2,6 +2,8 @@
 
 The lists below are the built-in defaults. A Super Admin can replace one from the
 Checklists tab; that copy is stored on pm_checklist_templates and used here.
+A project can then save its own list for one test area, for example Bondi Beach
+FBT_Mobo. Every fixture in that project and test area uses the saved list.
 """
 import json
 import re
@@ -501,6 +503,16 @@ def normalize_checklist_body(body: dict) -> dict:
     }
 
 
+def _parse_saved_body(raw) -> dict | None:
+    if not raw:
+        return None
+    try:
+        saved = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return saved if isinstance(saved, dict) else None
+
+
 def _saved_body(db, family: str, pm_type: str) -> dict | None:
     """Load a Super Admin override, or None. Never raise — fall back to code defaults."""
     if db is None:
@@ -519,13 +531,35 @@ def _saved_body(db, family: str, pm_type: str) -> dict | None:
     except Exception:
         # Table missing / DB blip must not block the built-in checklist.
         return None
-    if row is None or not row.body:
+    if row is None:
         return None
+    return _parse_saved_body(row.body)
+
+
+def _saved_project_body(db, project_name: str | None, test_area: str | None, pm_type: str) -> dict | None:
+    """Load the list saved for this project and test area, or None."""
+    project = (project_name or "").strip()
+    area = (test_area or "").strip()
+    if db is None or not project or not area or not pm_type:
+        return None
+    from .. import models
+
     try:
-        saved = json.loads(row.body)
-    except ValueError:
+        row = (
+            db.query(models.PMProjectChecklist)
+            .filter(
+                models.PMProjectChecklist.project_name == project,
+                models.PMProjectChecklist.test_area == area,
+                models.PMProjectChecklist.pm_type == pm_type,
+            )
+            .first()
+        )
+    except Exception:
         return None
-    return saved if isinstance(saved, dict) else None
+    if row is None:
+        return None
+    saved = _parse_saved_body(row.body)
+    return saved if saved and saved.get("sections") else None
 
 
 def _apply_saved(config: dict, saved: dict) -> dict:
@@ -571,14 +605,29 @@ def get_checklist(
         template_type = pm_type
     if not config:
         return None
-    saved = _saved_body(db, family, template_type or pm_type)
+    saved = None
+    customized = False
+    if project_name and test_area:
+        saved = _saved_project_body(db, project_name, test_area, pm_type)
+        if not saved and template_type and template_type != pm_type:
+            saved = _saved_project_body(db, project_name, test_area, template_type)
+        customized = bool(saved)
+    if not saved:
+        saved = _saved_body(db, family, template_type or pm_type)
     if saved:
         config = _apply_saved(config, saved)
 
-    items = [
-        {"id": item_id, "section": section, "task": task}
+    sections = [
+        {
+            "name": section,
+            "items": [{"id": item_id, "task": task} for item_id, task in tasks],
+        }
         for section, tasks in config["sections"]
-        for item_id, task in tasks
+    ]
+    items = [
+        {"id": item["id"], "section": section["name"], "task": item["task"]}
+        for section in sections
+        for item in section["items"]
     ]
 
     return {
@@ -592,6 +641,10 @@ def get_checklist(
         "indysoft_note": INDYSOFT_NOTE,
         "interval_days": PM_INTERVAL_DAYS.get(pm_type, 30),
         "items": items,
+        "sections": sections,
+        "project_name": (project_name or "").strip() or None,
+        "test_area": (test_area or "").strip() or None,
+        "customized": customized,
         # Maintenance type, activation counter, commodity replacement and downtime are required.
         "requires_details": bool(config.get("details")),
         "maintenance_types": [{"value": k, "label": v} for k, v in MAINTENANCE_TYPES.items()],

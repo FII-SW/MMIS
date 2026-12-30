@@ -4,6 +4,7 @@ import { apiErrorMessage } from "../../utils/apiError";
 import { formatDateTime } from "./formatDate";
 import { describeDue } from "./pmStatus";
 import PMPartsPicker from "./PMPartsPicker";
+import ProjectChecklistEditor from "./ProjectChecklistEditor";
 import { COMMODITY_QUESTION, DOWNTIME_QUESTION, NO_COMMODITY, formatMinutes } from "./pmDetails";
 
 const EMPTY_DETAILS = { maintenanceType: "", activationCounter: "", commodityChoice: "", commodityText: "", downtime: "" };
@@ -51,6 +52,7 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
   const boardSectionRef = useRef(null);
 
   const [reloadToken, setReloadToken] = useState(0);
+  const [editingChecklist, setEditingChecklist] = useState(false);
 
   const showBoardError = (message) => {
     setSubmitError(message);
@@ -301,11 +303,42 @@ export default function PMChecklistForm({ fixture, pmType, lastEntry, onSaved })
     );
   }
 
+  if (editingChecklist) {
+    return (
+      <ProjectChecklistEditor
+        fixture={fixture}
+        pmType={pmType}
+        checklist={checklist}
+        onCancel={() => setEditingChecklist(false)}
+        onSaved={() => {
+          setEditingChecklist(false);
+          setReloadToken((n) => n + 1);
+        }}
+      />
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
-        <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{checklist.title}</p>
-        <p className="text-xs text-blue-800 dark:text-blue-300 mt-0.5">{checklist.summary}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{checklist.title}</p>
+            <p className="text-xs text-blue-800 dark:text-blue-300 mt-0.5">{checklist.summary}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditingChecklist(true)}
+            className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-700 dark:bg-gray-800 dark:text-blue-200 dark:hover:bg-gray-700"
+          >
+            Edit checklist
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-blue-800 dark:text-blue-300">
+          {checklist.customized
+            ? `This list is saved for every ${fixture.project_name} ${fixture.test_area} fixture.`
+            : `Edit and save to use one list on every ${fixture.project_name} ${fixture.test_area} fixture.`}
+        </p>
         {checklist.reference && (
           <p className="mt-2 inline-block rounded bg-orange-200 px-2 py-0.5 text-xs font-semibold text-orange-900 dark:bg-orange-900/50 dark:text-orange-200">
             {checklist.reference}

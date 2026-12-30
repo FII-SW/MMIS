@@ -4,6 +4,8 @@ Run from backend/: python -m unittest tests.test_pm_checklists -v
 """
 import unittest
 
+from unittest.mock import patch
+
 from app.utils.pm_checklists import (
     compliance_pm_types,
     get_checklist,
@@ -82,6 +84,30 @@ class TestPMChecklists(unittest.TestCase):
                     for item in get_checklist(pm_type, area, project_name=project)["items"]
                 ]
                 self.assertEqual(len(ids), len(set(ids)))
+
+    def test_project_checklist_applies_only_to_that_project_and_test_area(self):
+        custom = {
+            "title": "Bondi Beach FBT Mobo biweekly",
+            "summary": "Custom Bondi Beach list",
+            "sections": [{"name": "Custom", "items": [{"id": "custom_task", "task": "Check the custom item"}]}],
+        }
+
+        def saved(_db, project, area, pm_type):
+            if project == "Bondi Beach" and area == "FBT_Mobo" and pm_type == "biweekly":
+                return custom
+            return None
+
+        with patch("app.utils.pm_checklists._saved_project_body", side_effect=saved):
+            mobo = get_checklist("biweekly", "FBT_Mobo", db=object(), project_name="Bondi Beach")
+            agora = get_checklist("biweekly", "FBT_Agora", db=object(), project_name="Bondi Beach")
+            other = get_checklist("biweekly", "FBT_Mobo", db=object(), project_name="Astoria")
+
+        self.assertTrue(mobo["customized"])
+        self.assertEqual([item["id"] for item in mobo["items"]], ["custom_task"])
+        self.assertFalse(agora["customized"])
+        self.assertGreater(len(agora["items"]), 1)
+        self.assertFalse(other["customized"])
+        self.assertGreater(len(other["items"]), 1)
 
 
 if __name__ == "__main__":

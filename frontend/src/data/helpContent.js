@@ -213,6 +213,7 @@ export const HELP_ARTICLES = [
           "Admins can click Edit asset, serial, line to change those fields for the fixtures on the list. Asset tag and serial are typed per fixture. The same line or manufacturer can be applied to several selected fixtures.",
           "Click Open on the fixture (or click its Biweekly / Monthly status to go straight to that checklist).",
           "Click Record Biweekly PM or Record Monthly PM. Weekly PM can still be recorded and does not count as overdue.",
+          "To change the tasks, click Edit checklist, update the list, then Save checklist. That saved list is used on every fixture in the same project and test area, for example every Bondi Beach FBT_Mobo fixture. You can edit the list again later.",
           "FBT and BSI PMs start with Maintenance details (all required): choose Preventive or Corrective, enter the Activation counter, enter the Downtime while performing maintenance in minutes (0 if none), and say whether any commodity was replaced. If yes, describe its condition and location.",
           "Mark every task Passed, Failed, or N/A. Use Mark all passed when everything is OK, then change any that failed.",
           "If a task failed, write what you found or fixed in Notes (required).",
@@ -1004,7 +1005,8 @@ export const HELP_ARTICLES = [
       {
         heading: "PM checklists",
         steps: [
-          "The Checklists tab edits FBT, BSI, ICT (GL6 fixtures), and KEYSIGHT (i3070) task lists.",
+          "The Checklists tab edits the shared FBT, BSI, ICT (GL6 fixtures), and KEYSIGHT (i3070) task lists.",
+          "A project can save its own list from a fixture PM tab with Edit checklist. That list is used for every fixture in the same project and test area.",
           "Change the wording, add or remove a task, or reorder them, then Save checklist.",
           "The next PM someone records uses the new list. PMs already recorded keep the tasks they had at the time.",
           "A task with an open issue can't be removed until that issue is resolved.",

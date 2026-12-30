@@ -274,6 +274,19 @@ class PMChecklistTemplate(Base):
     updated_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
 
 
+class PMProjectChecklist(Base):
+    """PM task list for one project and test area. Every fixture in that pair uses it."""
+
+    __tablename__ = "pm_project_checklists"
+
+    project_name = Column(String(100), primary_key=True)
+    test_area = Column(String(20), primary_key=True)
+    pm_type = Column(String(20), primary_key=True)
+    body = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_by_employee_id = Column(Integer, ForeignKey("employees.employee_id"), nullable=True)
+
+
 class AppSetting(Base):
     """System settings a Super Admin can change from the app."""
 

@@ -28,8 +28,10 @@ from ..utils.pm_checklists import (
     PM_TEST_AREA_PREFIXES,
     PM_TYPE_LABELS,
     RESULT_VALUES,
+    checklist_item_ids,
     get_checklist,
     get_pm_types,
+    normalize_checklist_body,
     recordable_pm_types,
     resolve_fixture_pm_types,
 )
@@ -43,6 +45,7 @@ from ..utils.fixture_lifecycle import (
 from ..utils.pm_schedule import PLANT_TZ, pm_due_at
 from ..utils.remarks import clean_remarks
 from ..utils.notifications import notify
+from ..utils.audit import log_action
 from ..utils.roles import is_super_admin
 
 router = APIRouter(prefix="/maintenance", tags=["Maintenance"])
@@ -493,6 +496,200 @@ def get_pm_checklist(
             detail=f"No {pm_type} PM checklist is configured for test area '{test_area or ''}'",
         )
     return checklist
+
+
+class ProjectChecklistSave(BaseModel):
+    project_name: str | None = None
+    test_area: str | None = None
+    fixture_id: int | None = None
+    title: str | None = None
+    description: str | None = None
+    summary: str | None = None
+    reference: str | None = None
+    note: str | None = None
+    sections: list[dict]
+
+
+def _checklist_scope(
+    db: Session,
+    pm_type: str,
+    project: str | None,
+    test_area: str | None,
+    fixture_id: int | None,
+) -> tuple[str, str, str, bool]:
+    allow_borrow = False
+    if fixture_id is not None:
+        fixture = _get_fixture_or_404(db, fixture_id)
+        project = fixture.project_name
+        test_area = fixture.test_area
+        allow_borrow = bool(getattr(fixture, "pm_cadence_override", None))
+    project = (project or "").strip()
+    test_area = (test_area or "").strip()
+    pm_type = (pm_type or "").strip().lower()
+    if not project or not test_area:
+        raise HTTPException(status_code=400, detail="Project and test area are required")
+    if pm_type not in PM_TYPE_LABELS:
+        raise HTTPException(status_code=404, detail="That PM type is not configured")
+    return project, test_area, pm_type, allow_borrow
+
+
+def _project_checklist_row(db: Session, project: str, test_area: str, pm_type: str):
+    return (
+        db.query(models.PMProjectChecklist)
+        .filter(
+            models.PMProjectChecklist.project_name == project,
+            models.PMProjectChecklist.test_area == test_area,
+            models.PMProjectChecklist.pm_type == pm_type,
+        )
+        .first()
+    )
+
+
+def _blocked_project_removals(
+    db: Session, project: str, test_area: str, pm_type: str, removed: set[str]
+) -> list[str]:
+    if not removed:
+        return []
+    rows = (
+        db.query(models.PMIssue.task)
+        .join(models.Fixture, models.Fixture.fixture_id == models.PMIssue.fixture_id)
+        .filter(
+            models.Fixture.project_name == project,
+            models.Fixture.test_area == test_area,
+            models.PMIssue.pm_type == pm_type,
+            models.PMIssue.status == "open",
+            models.PMIssue.item_id.in_(removed),
+        )
+        .distinct()
+        .all()
+    )
+    return [row[0] for row in rows]
+
+
+def _load_project_checklist(
+    db: Session, pm_type: str, project: str, test_area: str, allow_borrow: bool
+) -> dict:
+    checklist = get_checklist(
+        pm_type, test_area, db, project_name=project, allow_borrow=allow_borrow
+    )
+    if not checklist:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No {pm_type} PM checklist is configured for test area '{test_area}'",
+        )
+    return checklist
+
+
+@router.get("/project-checklists/{pm_type}")
+def get_project_checklist(
+    pm_type: str,
+    request: Request,
+    project: str | None = None,
+    test_area: str | None = None,
+    fixture_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    get_current_user(request)
+    project, test_area, pm_type, allow_borrow = _checklist_scope(
+        db, pm_type, project, test_area, fixture_id
+    )
+    return _load_project_checklist(db, pm_type, project, test_area, allow_borrow)
+
+
+@router.put("/project-checklists/{pm_type}")
+def save_project_checklist(
+    pm_type: str,
+    payload: ProjectChecklistSave,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    actor = require_editor(request)
+    project, test_area, pm_type, allow_borrow = _checklist_scope(
+        db, pm_type, payload.project_name, payload.test_area, payload.fixture_id
+    )
+    current = _load_project_checklist(db, pm_type, project, test_area, allow_borrow)
+    try:
+        body = normalize_checklist_body(
+            payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    removed = checklist_item_ids({"sections": current.get("sections") or []}) - checklist_item_ids(body)
+    blocked = _blocked_project_removals(db, project, test_area, pm_type, removed)
+    if blocked:
+        shown = "; ".join(blocked[:5])
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "These tasks still have open issues, so they can't be removed yet: "
+                f"{shown}. Resolve the issues first, or leave the task on the checklist."
+            ),
+        )
+
+    row = _project_checklist_row(db, project, test_area, pm_type)
+    if row is None:
+        row = models.PMProjectChecklist(
+            project_name=project, test_area=test_area, pm_type=pm_type, body="{}"
+        )
+        db.add(row)
+    row.body = json.dumps(body)
+    row.updated_at = datetime.now(timezone.utc)
+    row.updated_by_employee_id = employee_id_from_token(actor)
+    label = PM_TYPE_LABELS[pm_type]
+    log_action(
+        db,
+        actor,
+        "update",
+        "pm_project_checklist",
+        f"{project}:{test_area}:{pm_type}",
+        f"Saved the {project} {test_area} {label} checklist ({len(checklist_item_ids(body))} tasks)",
+    )
+    db.commit()
+    return _load_project_checklist(db, pm_type, project, test_area, allow_borrow)
+
+
+@router.delete("/project-checklists/{pm_type}")
+def reset_project_checklist(
+    pm_type: str,
+    request: Request,
+    project: str | None = None,
+    test_area: str | None = None,
+    fixture_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    actor = require_editor(request)
+    project, test_area, pm_type, allow_borrow = _checklist_scope(
+        db, pm_type, project, test_area, fixture_id
+    )
+    current = _load_project_checklist(db, pm_type, project, test_area, allow_borrow)
+    row = _project_checklist_row(db, project, test_area, pm_type)
+    if row is None:
+        return current
+    db.delete(row)
+    db.flush()
+    restored = _load_project_checklist(db, pm_type, project, test_area, allow_borrow)
+    removed = checklist_item_ids({"sections": current.get("sections") or []}) - checklist_item_ids(
+        {"sections": restored.get("sections") or []}
+    )
+    blocked = _blocked_project_removals(db, project, test_area, pm_type, removed)
+    if blocked:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Reset would remove tasks that still have open issues. Resolve those issues first.",
+        )
+    label = PM_TYPE_LABELS[pm_type]
+    log_action(
+        db,
+        actor,
+        "update",
+        "pm_project_checklist",
+        f"{project}:{test_area}:{pm_type}",
+        f"Restored the shared {label} checklist for {project} {test_area}",
+    )
+    db.commit()
+    return restored
 
 
 def _pm_test_area_filter():
