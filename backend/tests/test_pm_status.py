@@ -61,14 +61,14 @@ class TestPMEntry(unittest.TestCase):
     def test_never_done_uses_baseline(self):
         not_due = _pm_entry("biweekly", None, NOW, baseline=NOW)
         self.assertEqual(not_due["state"], "never")
-        self.assertEqual(not_due["days_until_due"], 10)
+        self.assertEqual(not_due["days_until_due"], 14)
 
-        due_soon = _pm_entry("biweekly", None, NOW, baseline=NOW - timedelta(days=5))
+        due_soon = _pm_entry("biweekly", None, NOW, baseline=NOW - timedelta(days=8))
         self.assertEqual(due_soon["state"], "due_soon")
 
         overdue = _pm_entry("monthly", None, NOW, baseline=NOW - timedelta(days=33))
         self.assertEqual(overdue["state"], "overdue")
-        self.assertEqual(overdue["days_until_due"], -24)
+        self.assertEqual(overdue["days_until_due"], -2)
         self.assertIsNone(overdue["last_performed_at"])
 
 
@@ -107,7 +107,7 @@ class TestFixturePM(unittest.TestCase):
         fixture = SimpleNamespace(
             fixture_id=5, test_area="ICT_Mobo", created_at=NOW - timedelta(days=400)
         )
-        pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=31))
+        pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=32))
         self.assertEqual(pm["state"], "overdue")
 
     def test_date_added_to_mmis_is_ignored(self):
@@ -129,7 +129,7 @@ class TestFixturePM(unittest.TestCase):
         fixture = SimpleNamespace(fixture_id=9, test_area="FBT_Mobo")
         pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=2))
         self.assertEqual(pm["status"]["biweekly"]["state"], "never")
-        self.assertEqual(pm["status"]["biweekly"]["days_until_due"], 10)
+        self.assertEqual(pm["status"]["biweekly"]["days_until_due"], 12)
 
     def test_non_pm_area(self):
         fixture = SimpleNamespace(fixture_id=3, test_area="BSI_Mobo")

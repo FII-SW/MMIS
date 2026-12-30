@@ -16,6 +16,16 @@ export function activePMCount(counts) {
   return ["overdue", "due_soon", "never", "ok"].reduce((sum, state) => sum + (counts?.[state] || 0), 0);
 }
 
+/** Never done counts as up to date until the first due date has passed. */
+export function upToDateCount(counts) {
+  return ["ok", "due_soon", "never"].reduce((sum, state) => sum + (counts?.[state] || 0), 0);
+}
+
+export function upToDatePct(counts) {
+  const active = activePMCount(counts);
+  return active ? Math.round((upToDateCount(counts) / active) * 100) : 0;
+}
+
 export const PM_STATE_META = {
   overdue: {
     label: "Overdue",

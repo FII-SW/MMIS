@@ -7,7 +7,9 @@ Monthly / quarterly — rolling from the last performed date (not end of next mo
   Done on the 5th → next monthly due end of day on the 5th next month (~30 days).
   Completing early no longer pushes the next due almost two months out.
 
-Never-done / resume baseline — due by the end of the period that contains the baseline.
+Never-done baseline — the first PM is due one full interval after the start date.
+  Start 1 January → weekly due 8 January, biweekly due 15 January, monthly due 1 February.
+Resume baseline — due by the end of the period that contains the resume date.
 """
 import calendar
 import os
@@ -68,12 +70,16 @@ def pm_due_at(
     last: datetime | None,
     baseline: datetime | None,
     tz=None,
+    first_interval: bool = True,
 ) -> datetime | None:
     """
     Due date for a PM type.
     last: latest (covering) PM record.
-    baseline: tracking start / resume date. With no record, the first PM is due by the end of
-    the period containing it; after a resume it also pushes the due date to that period.
+    baseline: tracking start / resume date. With no record and first_interval, the first PM
+    is due one full interval after the start date. After a resume, the due date is pushed to
+    the end of the resume period.
+    first_interval: True for a tracking-start clock with no PM yet. False when the baseline
+    is a later resume date.
     """
     tz = tz or PLANT_TZ
     unit, count = PM_SCHEDULE[pm_type]
@@ -91,6 +97,16 @@ def pm_due_at(
             anniversary = _add_calendar_months(local_last, months)
             candidates.append(anniversary + timedelta(days=1))
     if baseline is not None:
-        start = _unit_start(baseline.astimezone(tz).date(), unit)
-        candidates.append(_add_units(start, unit, count))
+        local_baseline = baseline.astimezone(tz).date()
+        if last is None and first_interval:
+            # Fresh start: give the full first interval. 1 January + 14 days = 15 January.
+            if unit == "week":
+                candidates.append(local_baseline + timedelta(days=7 * count + 1))
+            else:
+                months = count * (3 if unit == "quarter" else 1)
+                anniversary = _add_calendar_months(local_baseline, months)
+                candidates.append(anniversary + timedelta(days=1))
+        else:
+            start = _unit_start(local_baseline, unit)
+            candidates.append(_add_units(start, unit, count))
     return _end_of(max(candidates), tz) if candidates else None

@@ -336,6 +336,14 @@ def pm_baseline(fixture, tracking_start: datetime | None) -> datetime | None:
     return max(tracking_start, resumed) if resumed else tracking_start
 
 
+def pm_first_interval(fixture, tracking_start: datetime | None) -> bool:
+    """True when the clock is the tracking start, so the first PM gets a full interval."""
+    resumed = _as_utc(getattr(fixture, "pm_resumed_at", None))
+    if resumed is None:
+        return True
+    return tracking_start is not None and resumed <= tracking_start
+
+
 def _due_state(pm_type: str, next_due: datetime, now: datetime) -> tuple[str, int]:
     # Plant calendar days so end-of-day UTC timestamps do not add an extra day.
     days = (next_due.astimezone(PLANT_TZ).date() - now.astimezone(PLANT_TZ).date()).days
@@ -353,6 +361,7 @@ def _pm_entry(
     latest: tuple | None,
     now: datetime,
     baseline: datetime | None = None,
+    first_interval: bool = True,
 ) -> dict:
     """PM status for one type. `baseline` starts the clock when no PM has been recorded yet."""
     entry = {
@@ -372,7 +381,7 @@ def _pm_entry(
     if last is None:
         if baseline is None:
             return entry
-        next_due = pm_due_at(pm_type, None, baseline)
+        next_due = pm_due_at(pm_type, None, baseline, first_interval=first_interval)
         state, days = _due_state(pm_type, next_due, now)
         entry.update(
             {
@@ -383,7 +392,7 @@ def _pm_entry(
         )
         return entry
 
-    next_due = pm_due_at(pm_type, last, baseline)
+    next_due = pm_due_at(pm_type, last, baseline, first_interval=first_interval)
     state, days = _due_state(pm_type, next_due, now)
     record_type = getattr(record, "pm_type", pm_type)
     failed = (getattr(record, "overall_result", None) or "").lower() == "failed"
@@ -425,12 +434,13 @@ def _fixture_pm(
 ) -> dict:
     pm_types = resolve_fixture_pm_types(fixture)
     baseline = pm_baseline(fixture, tracking_start)
+    first_interval = pm_first_interval(fixture, tracking_start)
     status = {}
     for pm_type in pm_types:
         latest = _latest_covering(fixture.fixture_id, pm_type, latest_map)
         if tracking_start and latest and _as_utc(latest[0].performed_at) < tracking_start:
             latest = None
-        status[pm_type] = _pm_entry(pm_type, latest, now, baseline)
+        status[pm_type] = _pm_entry(pm_type, latest, now, baseline, first_interval)
     suppress = pm_suppress_state(fixture) if pm_types else None
     recordable = recordable_pm_types(fixture)
     if suppress:

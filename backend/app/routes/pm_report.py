@@ -22,6 +22,7 @@ from .maintenance import (
     _pm_test_area_filter,
     _pm_tracking_start,
     pm_baseline,
+    pm_first_interval,
 )
 from .pm_dashboard import _filter_options, _search_filter
 
@@ -100,15 +101,18 @@ def last_covering(record_times: dict, fixture_id: int, pm_type: str, at: datetim
 
 def overdue_at(pairs: list[tuple], record_times: dict, at: datetime) -> list[tuple]:
     """
-    pairs: (fixture, pm_type, baseline). Returns (fixture, pm_type, due_at, last_at) for every PM
-    whose due date had passed at `at`, using the same due-date rule as the live PM status.
+    pairs: (fixture, pm_type, baseline) or (fixture, pm_type, baseline, first_interval).
+    Returns (fixture, pm_type, due_at, last_at) for every PM whose due date had passed at `at`,
+    using the same due-date rule as the live PM status.
     """
     overdue = []
-    for fixture, pm_type, baseline in pairs:
+    for pair in pairs:
+        fixture, pm_type, baseline = pair[:3]
+        first_interval = pair[3] if len(pair) > 3 else True
         if baseline is None or baseline > at:
             continue
         last = last_covering(record_times, fixture.fixture_id, pm_type, at)
-        due = pm_due_at(pm_type, last, baseline)
+        due = pm_due_at(pm_type, last, baseline, first_interval=first_interval)
         if due < at:
             overdue.append((fixture, pm_type, due, last))
     return overdue
@@ -324,9 +328,10 @@ def get_pm_report(
     pairs = []
     for fixture in fixtures:
         baseline = pm_baseline(fixture, tracking_start)
+        first_interval = pm_first_interval(fixture, tracking_start)
         for kind in resolve_fixture_pm_types(fixture):
             if not pm_type or kind == pm_type:
-                pairs.append((fixture, kind, baseline))
+                pairs.append((fixture, kind, baseline, first_interval))
 
     record_times: dict[tuple, list[datetime]] = {}
     fixture_ids = [f.fixture_id for f in fixtures]

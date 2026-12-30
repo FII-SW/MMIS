@@ -42,11 +42,19 @@ class PmDueAtTests(unittest.TestCase):
         self.assertEqual(pm_due_at("quarterly", _at(2026, 9, 10), None, UTC), _end(2026, 12, 10))
         self.assertEqual(pm_due_at("quarterly", _at(2026, 11, 5), None, UTC), _end(2027, 2, 5))
 
-    def test_never_done_due_end_of_current_period(self):
-        now = _at(2026, 9, 24)
-        self.assertEqual(pm_due_at("weekly", None, now, UTC), _end(2026, 9, 27))
-        self.assertEqual(pm_due_at("monthly", None, now, UTC), _end(2026, 9, 30))
-        self.assertEqual(pm_due_at("quarterly", None, now, UTC), _end(2026, 9, 30))
+    def test_never_done_due_one_full_interval_after_start(self):
+        start = _at(2027, 1, 1)
+        self.assertEqual(pm_due_at("weekly", None, start, UTC), _end(2027, 1, 8))
+        self.assertEqual(pm_due_at("biweekly", None, start, UTC), _end(2027, 1, 15))
+        self.assertEqual(pm_due_at("monthly", None, start, UTC), _end(2027, 2, 1))
+        self.assertEqual(pm_due_at("quarterly", None, start, UTC), _end(2027, 4, 1))
+
+    def test_resume_without_a_pm_is_due_by_end_of_resume_period(self):
+        resume = _at(2026, 9, 10)
+        self.assertEqual(
+            pm_due_at("monthly", None, resume, UTC, first_interval=False),
+            _end(2026, 9, 30),
+        )
 
     def test_resume_baseline_pushes_due_to_end_of_resume_period(self):
         # Last PM long ago would be overdue; resume mid-September → due end of Sep

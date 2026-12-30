@@ -19,7 +19,7 @@ import {
   PM_FILTER_STATES,
   PM_STATE_META,
   PM_STATE_RANK as STATE_RANK,
-  activePMCount,
+  upToDatePct as pmUpToDatePct,
 } from "../components/maintenance/pmStatus";
 import { PM_TYPE_LABELS } from "../components/maintenance/pmTypes";
 import { soleTestAreaForProject } from "../utils/testAreas";
@@ -430,10 +430,7 @@ export default function MaintenanceWorkPage() {
       ? `${project} • ${testArea}`
       : project;
   const hasPM = (summary?.pm_applicable || 0) > 0;
-  const activeCount = activePMCount(summary);
-  const upToDatePct = activeCount
-    ? Math.round((((summary.ok || 0) + (summary.due_soon || 0)) / activeCount) * 100)
-    : 0;
+  const upToDatePct = pmUpToDatePct(summary);
   const lifecycleCounts = fixtures.reduce(
     (acc, fx) => {
       const key = fx.lifecycle_status || "production";

@@ -69,10 +69,10 @@ class TestOverdueAt(unittest.TestCase):
         self.assertEqual(overdue_at(pairs, record_times, self.NOW), [])
         self.assertEqual(len(overdue_at(pairs, record_times, self.NOW - timedelta(days=2))), 1)
 
-    def test_never_done_is_due_by_end_of_first_work_week(self):
+    def test_never_done_is_due_one_week_after_start(self):
         pairs = [(_fixture(), "weekly", self.NOW - timedelta(hours=2))]  # this week
         self.assertEqual(overdue_at(pairs, {}, self.NOW), [])
-        pairs = [(_fixture(), "weekly", self.NOW - timedelta(days=5))]  # last week, ended without a PM
+        pairs = [(_fixture(), "weekly", self.NOW - timedelta(days=8))]  # first weekly interval has passed
         self.assertEqual(len(overdue_at(pairs, {}, self.NOW)), 1)
 
     def test_no_baseline_is_never_overdue(self):

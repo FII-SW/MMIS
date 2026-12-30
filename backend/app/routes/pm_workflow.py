@@ -38,6 +38,7 @@ from .maintenance import (
     assignee_names,
     clean_detail,
     pm_baseline,
+    pm_first_interval,
     notify_pm_issue,
 )
 
@@ -790,7 +791,8 @@ def compute_weekly_compliance(
     week_ends: list[datetime],
 ) -> list[dict]:
     """
-    pairs: (fixture_id, pm_type, baseline) for every PM that applies.
+    pairs: (fixture_id, pm_type, baseline) or (fixture_id, pm_type, baseline, first_interval)
+    for every PM that applies.
     record_times: (fixture_id, pm_type) -> sorted performed_at of active records.
     A PM is up to date at time d when it has a (covering) record and its calendar due date
     (see pm_schedule) has not passed yet.
@@ -798,7 +800,9 @@ def compute_weekly_compliance(
     weeks = []
     for end in week_ends:
         tracked = up_to_date = 0
-        for fixture_id, pm_type, baseline in pairs:
+        for pair in pairs:
+            fixture_id, pm_type, baseline = pair[:3]
+            first_interval = pair[3] if len(pair) > 3 else True
             if baseline is None or baseline > end:
                 continue
             tracked += 1
@@ -809,7 +813,7 @@ def compute_weekly_compliance(
                 index = bisect.bisect_right(times, end)
                 if index:
                     last = max(last, times[index - 1]) if last else times[index - 1]
-            due = pm_due_at(pm_type, last, baseline)
+            due = pm_due_at(pm_type, last, baseline, first_interval=first_interval)
             if due is not None and due >= end:
                 up_to_date += 1
         start = end - timedelta(days=7)
@@ -852,9 +856,10 @@ def get_compliance_trend(
     pairs = []
     for fixture in fixtures:
         baseline = pm_baseline(fixture, tracking_start)
+        first_interval = pm_first_interval(fixture, tracking_start)
         for kind in resolve_fixture_pm_types(fixture):
             if not pm_type or kind == pm_type:
-                pairs.append((fixture.fixture_id, kind, baseline))
+                pairs.append((fixture.fixture_id, kind, baseline, first_interval))
 
     history_start = week_ends[0] - timedelta(days=TREND_HISTORY_DAYS)
     fixture_ids = [f.fixture_id for f in fixtures]

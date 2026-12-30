@@ -348,6 +348,7 @@ export const HELP_ARTICLES = [
           "🟠 On Hold / 🟣 Development: fixture status; not counted as overdue (set under Details or bulk edit).",
           "The date a fixture was added to MMIS does not matter: every fixture follows the same work weeks.",
           "Fixture maintenance starts fresh on 1 January 2027. Weekly, biweekly, and monthly status ignore PM records from before that date. Those older records stay in PM History.",
+          "The first PM after that start gets a full interval: weekly is due 8 January, biweekly is due 15 January, and monthly is due 1 February. Biweekly becomes overdue on 16 January if it is still not done.",
         ],
       },
       {
@@ -1021,7 +1022,7 @@ export const HELP_ARTICLES = [
       {
         heading: "Settings",
         steps: [
-          "PM tracking start date: 1 January 2027. PM records before that date stay in history and do not count toward weekly, biweekly, or monthly status.",
+          "PM tracking start date: 1 January 2027. PM records before that date stay in history and do not count toward weekly, biweekly, or monthly status. The first biweekly PM is due 15 January and becomes overdue on 16 January if it is still not done.",
           "Daily low-stock email: turn the 11:59 PM email to admins on or off.",
           "PM assignment email: turn off the email sent when fixtures are assigned (the in-app notification still goes out).",
           "Monday PM reminder: every Monday at 7:00 AM, each person gets a list of their fixtures that are overdue, due this week or never done.",

@@ -9,7 +9,7 @@ import PMStatusBadge from "./PMStatusBadge";
 import { formatRange, fromLocalInput, presetRange, rangeToParams, toLocalInput } from "./dateRanges";
 import { formatDateTime } from "./formatDate";
 import { MAINTENANCE_PROJECTS_URL, fixtureDetailUrl, fixtureListUrl } from "./links";
-import { PM_STATE_META, activePMCount } from "./pmStatus";
+import { PM_STATE_META, activePMCount, upToDateCount, upToDatePct as pmUpToDatePct } from "./pmStatus";
 import { PM_TYPE_LABELS, pmTypeLabel } from "./pmTypes";
 import useStickyState from "./useStickyState";
 import { navigateFrom } from "../../utils/navigation";
@@ -19,7 +19,7 @@ const BAR_ORDER = ["ok", "due_soon", "overdue", "never"];
 
 function upToDatePct(counts) {
   const active = activePMCount(counts);
-  return active ? Math.round((((counts.ok || 0) + (counts.due_soon || 0)) / active) * 100) : null;
+  return active ? pmUpToDatePct(counts) : null;
 }
 
 function StatusBar({ counts, className = "h-1.5" }) {
@@ -512,7 +512,7 @@ export default function MaintenanceDashboardTab({ onOpenTab }) {
                         <span className="font-semibold text-slate-800 dark:text-slate-100">{counts.label}</span>
                         <span className="mmis-pm-font-mono text-[10px] text-slate-500">
                           {counts.fixtures
-                            ? `${(counts.ok || 0) + (counts.due_soon || 0)}/${activePMCount(counts)} UT`
+                            ? `${upToDateCount(counts)}/${activePMCount(counts)} UT`
                             : "None"}
                         </span>
                       </div>
