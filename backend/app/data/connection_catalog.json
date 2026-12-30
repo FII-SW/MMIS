@@ -1,0 +1,583 @@
+{
+  "jump_servers": [
+    "10.20.55.101"
+  ],
+  "projects": [
+    {
+      "slug": "astoria",
+      "name": "Astoria",
+      "sort_order": 0
+    },
+    {
+      "slug": "athena",
+      "name": "Athena",
+      "sort_order": 1
+    },
+    {
+      "slug": "turin",
+      "name": "Turin",
+      "sort_order": 2
+    },
+    {
+      "slug": "bondi-beach",
+      "name": "Bondi Beach",
+      "sort_order": 3
+    },
+    {
+      "slug": "dashboard-tool",
+      "name": "Dashboard Tool",
+      "sort_order": 4
+    },
+    {
+      "slug": "development",
+      "name": "Development",
+      "sort_order": 5
+    },
+    {
+      "slug": "zebra-beach",
+      "name": "Zebra Beach",
+      "sort_order": 6
+    },
+    {
+      "slug": "mandolin-beach",
+      "name": "Mandolin Beach",
+      "sort_order": 7
+    },
+    {
+      "slug": "humu-beach",
+      "name": "Humu Beach",
+      "sort_order": 8
+    }
+  ],
+  "servers": [
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Agora-213",
+      "host": "192.168.101.96",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Agora-135",
+      "host": "192.168.101.135",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Mobo-115",
+      "host": "192.168.101.107",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Mobo-201",
+      "host": "192.168.101.201",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "Athena-RMA",
+      "host": "192.168.104.18",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Mobo-168",
+      "host": "192.168.101.168",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "athena",
+      "name": "FWI-Athena-Mobo-169",
+      "host": "192.168.101.169",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Agora-1",
+      "host": "192.168.101.124",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Agora-2",
+      "host": "192.168.101.129",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Agora-3",
+      "host": "192.168.101.130",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Mobo-1",
+      "host": "192.168.101.214",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Mobo-2",
+      "host": "192.168.101.204",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Mobo-3",
+      "host": "192.168.101.131",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "turin",
+      "name": "Turin-Mobo-4",
+      "host": "192.168.101.192",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "diag",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-49",
+      "host": "192.168.101.149",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-161",
+      "host": "192.168.101.161",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-167",
+      "host": "192.168.101.167",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-174",
+      "host": "192.168.101.174",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-217",
+      "host": "192.168.101.217",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Agora-218",
+      "host": "192.168.101.218",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-162",
+      "host": "192.168.101.162",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-88",
+      "host": "192.168.101.156",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-172",
+      "host": "192.168.101.172",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-173",
+      "host": "192.168.101.173",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-175",
+      "host": "192.168.101.175",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-52",
+      "host": "192.168.101.152",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-176",
+      "host": "192.168.101.176",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-63",
+      "host": "192.168.101.71",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-66",
+      "host": "192.168.101.74",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-187",
+      "host": "192.168.101.187",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-216",
+      "host": "192.168.101.216",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-219",
+      "host": "192.168.101.219",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-220",
+      "host": "192.168.101.220",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "bondi-beach",
+      "name": "FWI-BB-Mobo-180",
+      "host": "192.168.101.180",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "dashboard-tool",
+      "name": "GRR Tool",
+      "host": "192.168.101.44",
+      "environment": "Development",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        6000
+      ]
+    },
+    {
+      "project": "dashboard-tool",
+      "name": "OpenTest Dashboard",
+      "host": "192.168.101.44",
+      "environment": "Development",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        5000
+      ]
+    },
+    {
+      "project": "zebra-beach",
+      "name": "FWI-ZB-Odyssey-43",
+      "host": "192.168.101.43",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "zebra-beach",
+      "name": "FWI-ZB-Odyssey-68",
+      "host": "192.168.101.153",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "zebra-beach",
+      "name": "FWI-ZB-Odyssey-149",
+      "host": "192.168.101.121",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "zebra-beach",
+      "name": "FWI-ZB-Odyssey-191",
+      "host": "192.168.101.191",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "zebra-beach",
+      "name": "FWI-ZB-Odyssey-199",
+      "host": "192.168.101.199",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090
+      ]
+    },
+    {
+      "project": "mandolin-beach",
+      "name": "MDL-BFT-1",
+      "host": "192.168.101.157",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090,
+        1223
+      ]
+    },
+    {
+      "project": "mandolin-beach",
+      "name": "MDL-BFT-3",
+      "host": "192.168.101.189",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090,
+        1223
+      ]
+    },
+    {
+      "project": "mandolin-beach",
+      "name": "MDL-BFT-2",
+      "host": "192.168.101.96",
+      "environment": "Production",
+      "location": "L1",
+      "server_user": "abmx",
+      "ports": [
+        7070,
+        8090,
+        1223
+      ]
+    }
+  ]
+}

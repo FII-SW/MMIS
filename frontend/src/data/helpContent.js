@@ -212,7 +212,7 @@ export const HELP_ARTICLES = [
           "Select Fixture: the list shows the most urgent first. Search by fixture name, asset tag, serial, line, or manufacturer, or tap a status button (Overdue, Due soon, Paused…) to filter.",
           "Admins can click Edit asset, serial, line to change those fields for the fixtures on the list. Asset tag and serial are typed per fixture. The same line or manufacturer can be applied to several selected fixtures.",
           "Click Open on the fixture (or click its Biweekly / Monthly status to go straight to that checklist).",
-          "Click Record Biweekly PM or Record Monthly PM. Weekly PM is optional and does not count as overdue.",
+          "Click Record Biweekly PM or Record Monthly PM. Weekly PM can still be recorded and does not count as overdue.",
           "FBT and BSI PMs start with Maintenance details (all required): choose Preventive or Corrective, enter the Activation counter, enter the Downtime while performing maintenance in minutes (0 if none), and say whether any commodity was replaced. If yes, describe its condition and location.",
           "Mark every task Passed, Failed, or N/A. Use Mark all passed when everything is OK, then change any that failed.",
           "If a task failed, write what you found or fixed in Notes (required).",
@@ -347,6 +347,7 @@ export const HELP_ARTICLES = [
           "⚫ PM paused: fixture manually paused; not counted as overdue.",
           "🟠 On Hold / 🟣 Development: fixture status; not counted as overdue (set under Details or bulk edit).",
           "The date a fixture was added to MMIS does not matter: every fixture follows the same work weeks.",
+          "Fixture maintenance starts fresh on 1 January 2027. Weekly, biweekly, and monthly status ignore PM records from before that date. Those older records stay in PM History.",
         ],
       },
       {
@@ -481,17 +482,17 @@ export const HELP_ARTICLES = [
   },
   {
     id: "servers-inventory",
-    title: "Servers (FBT)",
+    title: "Servers",
     icon: "🖥️",
     category: "Workflows",
-    summary: "Record FBT servers by project — model, serial, line, MAC, OS, IP, switches, and UPS.",
+    summary: "Record servers by project — model, serial, line, MAC, OS, IP, switches, and UPS.",
     roles: ["admin", "user", "viewer"],
     sections: [
       {
         heading: "Where to find it",
         steps: [
           "Open Servers in the left sidebar (separate from Fixture Maintenance and stock Inventory).",
-          "Pick a project, then FBT_Mobo or FBT_Agora only.",
+          "Pick a project, then FBT_Mobo, FBT_Agora, or Keysight. Keysight uses the same server record as FBT_Mobo.",
         ],
       },
       {
@@ -513,7 +514,7 @@ export const HELP_ARTICLES = [
         heading: "Download CSV",
         steps: [
           "Servers → Browse & download CSV, or open a project list and click Download CSV.",
-          "Filter by project and/or FBT test area (FBT_Mobo / FBT_Agora), then download the filtered rows for Excel.",
+          "Filter by project and/or test area (FBT_Mobo / FBT_Agora / Keysight), then download the filtered rows for Excel.",
         ],
       },
     ],
@@ -758,7 +759,7 @@ export const HELP_ARTICLES = [
           "If it is unassigned, press Assign to me, or hand it to another person with a short note.",
           "The opener or an admin can press Edit details to fix the title, description, priority, or due date.",
           "In Activity, press Start when work begins.",
-          "The assignee writes how it was fixed and presses Resolve. Resolve stays off until that note is written.",
+          "The assignee writes how it was fixed in the comment box and presses Resolve. An empty comment box cannot resolve the ticket. Earlier comments are not used.",
           "The opener or an admin then presses Close ticket.",
         ],
       },
@@ -1020,7 +1021,7 @@ export const HELP_ARTICLES = [
       {
         heading: "Settings",
         steps: [
-          "PM tracking start date: work weeks before this date never count as overdue. Use it for a fresh start.",
+          "PM tracking start date: 1 January 2027. PM records before that date stay in history and do not count toward weekly, biweekly, or monthly status.",
           "Daily low-stock email: turn the 11:59 PM email to admins on or off.",
           "PM assignment email: turn off the email sent when fixtures are assigned (the in-app notification still goes out).",
           "Monday PM reminder: every Monday at 7:00 AM, each person gets a list of their fixtures that are overdue, due this week or never done.",

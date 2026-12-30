@@ -47,7 +47,7 @@ export default function ServersTestAreaPage() {
           <span className="text-blue-600 dark:text-blue-400">{project}</span>
         </p>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {SERVER_TEST_AREAS.map((area) => {
             const n = counts[area] || 0;
             return (

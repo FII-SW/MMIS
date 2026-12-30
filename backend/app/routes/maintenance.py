@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
@@ -301,22 +301,29 @@ def _latest_pm_records(db: Session, fixture_ids: list[int]) -> dict:
     return {(record.fixture_id, record.pm_type): (record, name) for record, name in rows}
 
 
-def _pm_tracking_start(db: Session) -> datetime | None:
-    """When PM tracking went live: the Super Admin setting, else MMIS_PM_START_DATE (YYYY-MM-DD),
-    else the first PM ever recorded.
+PM_FRESH_START = "2027-01-01"
 
-    Fixtures with no PM yet get their first due date counted from this moment, so an
-    unreported PM becomes overdue instead of staying "never done" forever.
+
+def _plant_start(raw: str) -> datetime | None:
+    """A YYYY-MM-DD tracking date starts at midnight in plant time."""
+    try:
+        if len(raw) == 10:
+            day = date.fromisoformat(raw)
+            return datetime(day.year, day.month, day.day, tzinfo=PLANT_TZ).astimezone(timezone.utc)
+        return _as_utc(datetime.fromisoformat(raw))
+    except ValueError:
+        return None
+
+
+def _pm_tracking_start(db: Session) -> datetime | None:
+    """When the current PM clock starts: the Super Admin setting, else MMIS_PM_START_DATE,
+    else 1 January 2027.
+
+    PM records before this date stay in history. They do not decide weekly, biweekly, or
+    monthly status, so the new year starts clean.
     """
-    raw = get_setting(db, "pm_start_date").strip() or os.getenv("MMIS_PM_START_DATE", "").strip()
-    if raw:
-        try:
-            return _as_utc(datetime.fromisoformat(raw))
-        except ValueError:
-            pass
-    return _as_utc(
-        db.query(func.min(models.FixturePMRecord.performed_at)).filter(_active_records()).scalar()
-    )
+    raw = get_setting(db, "pm_start_date").strip() or os.getenv("MMIS_PM_START_DATE", "").strip() or PM_FRESH_START
+    return _plant_start(raw) or _plant_start(PM_FRESH_START)
 
 
 def pm_baseline(fixture, tracking_start: datetime | None) -> datetime | None:
@@ -418,15 +425,12 @@ def _fixture_pm(
 ) -> dict:
     pm_types = resolve_fixture_pm_types(fixture)
     baseline = pm_baseline(fixture, tracking_start)
-    status = {
-        pm_type: _pm_entry(
-            pm_type,
-            _latest_covering(fixture.fixture_id, pm_type, latest_map),
-            now,
-            baseline,
-        )
-        for pm_type in pm_types
-    }
+    status = {}
+    for pm_type in pm_types:
+        latest = _latest_covering(fixture.fixture_id, pm_type, latest_map)
+        if tracking_start and latest and _as_utc(latest[0].performed_at) < tracking_start:
+            latest = None
+        status[pm_type] = _pm_entry(pm_type, latest, now, baseline)
     suppress = pm_suppress_state(fixture) if pm_types else None
     recordable = recordable_pm_types(fixture)
     if suppress:

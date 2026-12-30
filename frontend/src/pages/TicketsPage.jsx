@@ -254,6 +254,7 @@ export default function TicketsPage() {
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ title: "", description: "", priority: "medium", due_at: "" });
   const startedFromFixture = useRef(false);
+  const commentRef = useRef(null);
 
   const setTab = (next) => {
     const nextParams = new URLSearchParams(params);
@@ -372,7 +373,7 @@ export default function TicketsPage() {
       }
       if (priorityFilter && ticket.priority !== priorityFilter) return false;
       if (assigneeFilter === "none" && ticket.assigned_to_employee_id) return false;
-      if (assigneeFilter === "me" && ticket.assigned_to_employee_id !== me) return false;
+      if (assigneeFilter === "me" && Number(ticket.assigned_to_employee_id) !== Number(me)) return false;
       if (
         assigneeFilter &&
         assigneeFilter !== "none" &&
@@ -454,8 +455,10 @@ export default function TicketsPage() {
   };
 
   const canAssign = !viewer;
-  const isAssignee = detail && detail.assigned_to_employee_id === me;
-  const isOpener = detail && detail.opened_by_employee_id === me;
+  const samePerson = (left, right) => left != null && right != null && Number(left) === Number(right);
+  const isAssignee = detail && samePerson(detail.assigned_to_employee_id, me);
+  const isOpener = detail && samePerson(detail.opened_by_employee_id, me);
+  const resolutionNote = comment.trim();
   const canHandOff = detail && canAssign && (admin || isOpener || isAssignee);
   const canResolve = detail && (admin || isAssignee);
   const canClose = detail && (admin || isOpener);
@@ -1137,15 +1140,24 @@ export default function TicketsPage() {
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-gray-700 dark:bg-gray-900/40 lg:sticky lg:top-0 lg:self-start">
             <h3 className="text-sm font-bold text-slate-800 dark:text-gray-100">Activity</h3>
+            {error && (
+              <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+                {error}
+              </p>
+            )}
             <form onSubmit={sendComment} className="mt-2 space-y-2">
               <textarea
+                ref={commentRef}
                 value={comment}
-                onChange={(event) => setComment(event.target.value)}
+                onChange={(event) => {
+                  setComment(event.target.value);
+                  if (error) setError("");
+                }}
                 placeholder={
                   detail.status === "resolved" || detail.status === "closed" || detail.status === "cancelled"
                     ? "Why are you reopening this?"
                     : canResolve
-                      ? "Comment, or write how you resolved it and press Resolve"
+                      ? "Write how you resolved it, then press Resolve"
                       : "Add a comment"
                 }
                 rows={3}
@@ -1163,10 +1175,16 @@ export default function TicketsPage() {
                 {canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
                   <button
                     type="button"
-                    disabled={saving || comment.trim().length < 3}
-                    onClick={() => patchTicket({ status: "resolved", resolution_note: comment })}
+                    disabled={saving}
+                    onClick={() => {
+                      if (resolutionNote.length < 3) {
+                        setError("Write how it was resolved in the comment box, then press Resolve.");
+                        commentRef.current?.focus();
+                        return;
+                      }
+                      patchTicket({ status: "resolved", resolution_note: resolutionNote });
+                    }}
                     className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                    title="Write how it was resolved in the comment box first"
                   >
                     Resolve
                   </button>
@@ -1202,8 +1220,12 @@ export default function TicketsPage() {
                   </button>
                 )}
               </div>
-              {canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && comment.trim().length < 3 && (
-                <p className="text-xs text-slate-500">Write how it was resolved, then press Resolve.</p>
+              {canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
+                <p className="text-xs text-slate-500">
+                  {comment.trim().length >= 3
+                    ? "Press Resolve to save this note and mark the ticket resolved. Close ticket appears after that."
+                    : "Write how it was resolved in the comment box, then press Resolve. Earlier comments are not used. Close ticket appears after the ticket is resolved."}
+                </p>
               )}
               {!canResolve && !detail.pm_id && (detail.status === "open" || detail.status === "in_progress") && (
                 <p className="text-xs text-slate-500">The assignee or an admin can resolve this ticket.</p>

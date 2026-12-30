@@ -116,6 +116,15 @@ class TestFixturePM(unittest.TestCase):
         self.assertEqual(pm["status"]["biweekly"]["state"], "overdue")
         self.assertEqual(pm["state"], "overdue")
 
+    def test_pm_before_tracking_start_does_not_keep_the_old_clock(self):
+        fixture = SimpleNamespace(fixture_id=19, test_area="ICT_Mobo")
+        start = NOW - timedelta(days=2)
+        latest_map = {(19, "monthly"): _latest(40, result="failed", pm_type="monthly")}
+        pm = _fixture_pm(fixture, latest_map, NOW, tracking_start=start)
+        self.assertNotEqual(pm["status"]["monthly"]["state"], "overdue")
+        self.assertIsNone(pm["status"]["monthly"]["last_performed_at"])
+        self.assertGreaterEqual(pm["status"]["monthly"]["days_until_due"], 0)
+
     def test_tracking_start_this_week_is_due_this_week(self):
         fixture = SimpleNamespace(fixture_id=9, test_area="FBT_Mobo")
         pm = _fixture_pm(fixture, {}, NOW, tracking_start=NOW - timedelta(days=2))
@@ -238,8 +247,8 @@ class TestWeeklyCompliance(unittest.TestCase):
         self.assertEqual(last_week["failed"], 1)
 
         self.assertEqual(this_week["tracked"], 3)
-        self.assertEqual(this_week["up_to_date"], 1)
-        self.assertEqual(this_week["pct"], 33)
+        self.assertEqual(this_week["up_to_date"], 2)
+        self.assertEqual(this_week["pct"], 67)
         self.assertEqual(this_week["completed"], 1)
         self.assertEqual(this_week["failed"], 0)
 

@@ -809,7 +809,8 @@ def compute_weekly_compliance(
                 index = bisect.bisect_right(times, end)
                 if index:
                     last = max(last, times[index - 1]) if last else times[index - 1]
-            if last is not None and pm_due_at(pm_type, last, baseline) >= end:
+            due = pm_due_at(pm_type, last, baseline)
+            if due is not None and due >= end:
                 up_to_date += 1
         start = end - timedelta(days=7)
         week_records = [failed for at, failed in completed if start < at <= end]
@@ -876,9 +877,11 @@ def get_compliance_trend(
         )
         for fixture_id, kind, performed_at, result in rows:
             at = _as_utc(performed_at)
-            record_times.setdefault((fixture_id, kind), []).append(at)
             if not pm_type or kind == pm_type:
                 completed.append((at, result == "failed"))
+            if tracking_start and at < tracking_start:
+                continue
+            record_times.setdefault((fixture_id, kind), []).append(at)
         for times in record_times.values():
             times.sort()
 

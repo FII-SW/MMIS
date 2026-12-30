@@ -232,7 +232,7 @@ export default function MaintenanceFixtureDetailPage() {
     { id: "details", label: "Details" },
     ...recordableTypes.map((type) => ({
       id: type,
-      label: type === "weekly" ? "Weekly PM (optional)" : pmTypeLabel(type),
+      label: pmTypeLabel(type),
     })),
     ...(keysight ? [{ id: "calibration", label: "Calibration" }] : []),
     { id: "history", label: `PM History (${pmRecords.length})` },
@@ -507,7 +507,7 @@ export default function MaintenanceFixtureDetailPage() {
               <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Weekly PM</p>
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                  Optional. Weekly does not count as overdue. Biweekly and monthly are the required schedule.
+                  Weekly does not count as overdue. Biweekly and monthly are the required schedule.
                 </p>
                 {!viewOnly && (
                   <button

@@ -123,8 +123,8 @@ function buildCommands(role) {
     {
       id: "servers",
       group: "Go",
-      label: "Servers (FBT)",
-      hint: "FBT server inventory",
+      label: "Servers",
+      hint: "FBT and Keysight server inventory",
       path: "/dashboard/servers",
       keywords: "ip mac line os",
     },

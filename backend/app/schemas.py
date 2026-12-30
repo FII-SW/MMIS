@@ -193,7 +193,7 @@ class ProjectDocumentPinUpdate(BaseModel):
 
 
 # ===== Servers (FBT rack assets) =====
-SERVER_TEST_AREAS = ("FBT_Mobo", "FBT_Agora")
+SERVER_TEST_AREAS = ("FBT_Mobo", "FBT_Agora", "Keysight")
 SERVER_STATUSES = ("production", "on_hold", "development")
 
 

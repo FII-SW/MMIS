@@ -1,11 +1,12 @@
 import { LIFECYCLE_OPTIONS, lifecycleLabel } from "./fixtureLifecycle";
 
-/** FBT server inventory — only these test areas. */
-export const SERVER_TEST_AREAS = ["FBT_Mobo", "FBT_Agora"];
+/** Server inventory areas. Keysight uses the same server record as FBT. */
+export const SERVER_TEST_AREAS = ["FBT_Mobo", "FBT_Agora", "Keysight"];
 
 export const SERVER_AREA_LABELS = {
   FBT_Mobo: "FBT Mobo",
   FBT_Agora: "FBT Agora",
+  Keysight: "Keysight",
 };
 
 export const SERVER_STATUS_OPTIONS = LIFECYCLE_OPTIONS;

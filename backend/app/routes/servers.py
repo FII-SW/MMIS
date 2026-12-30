@@ -1,5 +1,5 @@
 # backend/app/routes/servers.py
-"""FBT server inventory — project + FBT_Mobo / FBT_Agora."""
+"""Server inventory — project + FBT_Mobo / FBT_Agora / Keysight."""
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session

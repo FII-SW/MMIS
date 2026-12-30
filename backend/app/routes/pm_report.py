@@ -340,7 +340,10 @@ def get_pm_report(
             )
             .all()
         ):
-            record_times.setdefault((fixture_id, kind), []).append(_as_utc(performed_at))
+            at = _as_utc(performed_at)
+            if tracking_start and at < tracking_start:
+                continue
+            record_times.setdefault((fixture_id, kind), []).append(at)
         for times in record_times.values():
             times.sort()
 

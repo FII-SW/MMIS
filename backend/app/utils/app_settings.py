@@ -11,10 +11,10 @@ SETTINGS = {
         "label": "PM tracking start date",
         "type": "date",
         "help": (
-            "Work weeks before this date are never counted as overdue. Leave empty to start from the "
-            "first PM ever recorded (or the MMIS_PM_START_DATE server setting)."
+            "PM records before this date stay in history and do not count toward weekly, biweekly, "
+            "or monthly status. 1 January 2027 starts fixture maintenance fresh."
         ),
-        "default": "",
+        "default": "2027-01-01",
     },
     "pm_assignment_emails": {
         "label": "Email people when PM fixtures are assigned to them",

@@ -464,6 +464,27 @@ def backfill_pm_kpi_tickets():
         db.close()
 
 
+def ensure_pm_fresh_start():
+    """Start the 2027 PM clock when no tracking date has been saved yet."""
+    from .database import SessionLocal
+    from . import models
+
+    db = SessionLocal()
+    try:
+        row = db.query(models.AppSetting).filter(models.AppSetting.key == "pm_start_date").first()
+        current = (row.value or "").strip() if row is not None else ""
+        if row is None:
+            db.add(models.AppSetting(key="pm_start_date", value="2027-01-01"))
+            db.commit()
+        elif not current or current < "2027-01-01":
+            row.value = "2027-01-01"
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+
 def ensure_calibration_columns():
     """Additive columns if the calibration tables were created by an earlier build."""
     _add_missing_columns("calibration_assets", {"description": "VARCHAR(255)"})
@@ -489,6 +510,7 @@ def run_startup_migrations():
             ensure_calibration_columns()
             ensure_ticket_columns()
             backfill_pm_kpi_tickets()
+            ensure_pm_fresh_start()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": MIGRATION_LOCK_ID})
 

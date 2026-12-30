@@ -286,12 +286,12 @@ class AppSetting(Base):
 
 
 class Server(Base):
-    """FBT rack/server assets (FBT_Mobo / FBT_Agora), tracked per project."""
+    """Rack/server assets (FBT_Mobo / FBT_Agora / Keysight), tracked per project."""
     __tablename__ = "servers"
 
     server_id = Column(Integer, primary_key=True, index=True)
     project_name = Column(String(100), nullable=False, index=True)
-    test_area = Column(String(20), nullable=False, index=True)  # FBT_Mobo | FBT_Agora
+    test_area = Column(String(20), nullable=False, index=True)  # FBT_Mobo | FBT_Agora | Keysight
     server_model = Column(String(100), nullable=False)
     serial_number = Column(String(100), nullable=True)
     mac_address = Column(String(50), nullable=True)
