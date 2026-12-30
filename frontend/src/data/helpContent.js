@@ -488,22 +488,21 @@ export const HELP_ARTICLES = [
     title: "Servers",
     icon: "🖥️",
     category: "Workflows",
-    summary: "Record servers by project — model, serial, line, MAC, OS, IP, switches, and UPS.",
+    summary: "Record servers by project. FBT uses model, serial, IP, and switches. Keysight uses Keysight ID, PC IP, and MAC addresses.",
     roles: ["admin", "user", "viewer"],
     sections: [
       {
         heading: "Where to find it",
         steps: [
           "Open Servers in the left sidebar (separate from Fixture Maintenance and stock Inventory).",
-          "Pick a project, then FBT_Mobo, FBT_Agora, or Keysight. Keysight uses the same server record as FBT_Mobo.",
+          "Pick a project. Board projects then ask for FBT_Mobo or FBT_Agora. Keysight, IC Programming, and Flying Probe open their own server list.",
         ],
       },
       {
         heading: "What to record",
         steps: [
-          "Server model, serial number, and line.",
-          "Server IP, MAC address, OS type, and OS version.",
-          "ZPE switch, network switch, Arista switch, and UPS.",
+          "FBT_Mobo and FBT_Agora: server model, serial number, line, IP, MAC, OS, switches, and UPS.",
+          "Keysight: Keysight ID, PC IP address, testhead MAC address, and PC MAC address.",
           "Optional notes (rack, cables, etc.).",
         ],
       },
@@ -517,7 +516,7 @@ export const HELP_ARTICLES = [
         heading: "Download CSV",
         steps: [
           "Servers → Browse & download CSV, or open a project list and click Download CSV.",
-          "Filter by project and/or test area (FBT_Mobo / FBT_Agora / Keysight), then download the filtered rows for Excel.",
+          "Filter by project and/or test area, then download the filtered rows for Excel. Keysight rows are under the Keysight project.",
         ],
       },
     ],

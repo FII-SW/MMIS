@@ -1,7 +1,7 @@
 import { projectRequiresTestArea } from "./inventoryRules";
 import { soleTestAreaForProject } from "./testAreas";
 import { fixtureListUrl, testAreaUrl } from "../components/maintenance/links";
-import { serversListUrl, serversTestAreaUrl } from "./servers";
+import { directServerArea, serversListUrl, serversProjectUrl } from "./servers";
 
 const HOME = { label: "Dashboard", to: "/dashboard" };
 
@@ -205,11 +205,7 @@ function serverCrumbs(path, params) {
   const project = params.get("project");
   const testArea = params.get("test_area");
   const sectionTo = "/dashboard/servers";
-  const projectTo = project
-    ? hasTestAreaStep(project)
-      ? serversTestAreaUrl(project)
-      : sectionTo
-    : null;
+  const projectTo = project ? serversProjectUrl(project) : null;
 
   if (path === "/dashboard/servers") return [current("Servers")];
   if (path === "/dashboard/servers/inventory") {
@@ -232,7 +228,7 @@ function serverCrumbs(path, params) {
       "Servers",
       sectionTo,
       project,
-      testArea,
+      directServerArea(project) && testArea === directServerArea(project) ? null : testArea,
       project && projectTo !== sectionTo ? projectTo : project ? sectionTo : null,
       null
     );

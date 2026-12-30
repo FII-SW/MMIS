@@ -4,7 +4,7 @@ import { smartBack } from "../utils/navigation";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import { getProjects } from "../utils/projects";
-import { SERVERS_INVENTORY_URL, SERVERS_TITLE, serversTestAreaUrl } from "../utils/servers";
+import { SERVERS_INVENTORY_URL, SERVERS_TITLE, serversProjectUrl } from "../utils/servers";
 import { textMatchesSearch } from "../utils/searchText";
 
 export default function ServersProjectPage() {
@@ -42,16 +42,8 @@ export default function ServersProjectPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q
-      ? projects.filter((p) => textMatchesSearch([p], search))
-      : [...projects];
-    return list.sort((a, b) => {
-      const ca = counts[a] || 0;
-      const cb = counts[b] || 0;
-      if (cb !== ca) return cb - ca;
-      return a.localeCompare(b);
-    });
-  }, [projects, search, counts]);
+    return q ? projects.filter((p) => textMatchesSearch([p], search)) : projects;
+  }, [projects, search]);
 
   const totalServers = Object.values(counts).reduce((sum, n) => sum + n, 0);
 
@@ -94,7 +86,7 @@ export default function ServersProjectPage() {
                 <button
                   type="button"
                   key={project}
-                  onClick={() => navigate(serversTestAreaUrl(project))}
+                  onClick={() => navigate(serversProjectUrl(project))}
                   className={`flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 rounded-xl border bg-white px-3 py-2.5 text-center transition hover:border-blue-300 hover:bg-blue-50/60 dark:bg-gray-800 dark:hover:border-blue-700 dark:hover:bg-gray-700 ${
                     n > 0
                       ? "border-blue-200 dark:border-blue-900/50"

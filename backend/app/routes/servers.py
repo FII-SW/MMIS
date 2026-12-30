@@ -49,6 +49,7 @@ def list_servers(
             models.Server.server_model,
             models.Server.serial_number,
             models.Server.mac_address,
+            models.Server.testhead_mac_address,
             models.Server.os_type,
             models.Server.os_version,
             models.Server.line,

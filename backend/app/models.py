@@ -299,15 +299,17 @@ class AppSetting(Base):
 
 
 class Server(Base):
-    """Rack/server assets (FBT_Mobo / FBT_Agora / Keysight), tracked per project."""
+    """Rack/server assets, tracked per project."""
     __tablename__ = "servers"
 
     server_id = Column(Integer, primary_key=True, index=True)
     project_name = Column(String(100), nullable=False, index=True)
-    test_area = Column(String(20), nullable=False, index=True)  # FBT_Mobo | FBT_Agora | Keysight
+    test_area = Column(String(20), nullable=False, index=True)  # FBT_Mobo | FBT_Agora | Keysight | IC_Programming | Flying_Probe
     server_model = Column(String(100), nullable=False)
     serial_number = Column(String(100), nullable=True)
     mac_address = Column(String(50), nullable=True)
+    # Keysight servers: MAC of the testhead. PC MAC stays in mac_address.
+    testhead_mac_address = Column(String(50), nullable=True)
     os_type = Column(String(50), nullable=True)
     os_version = Column(String(50), nullable=True)
     line = Column(String(50), nullable=True)

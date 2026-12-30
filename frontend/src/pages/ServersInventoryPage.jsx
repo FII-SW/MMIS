@@ -10,7 +10,9 @@ import {
   SERVERS_BASE,
   SERVERS_TITLE,
   downloadServersCsv,
+  isKeysightServerArea,
   serverAreaLabel,
+  serverAreasForProject,
   serverSearchBlob,
   serverStatusLabel,
   serversListUrl,
@@ -22,6 +24,7 @@ export default function ServersInventoryPage() {
   const [params, setParams] = useSearchParams();
   const projectFilter = params.get("project") || "";
   const areaFilter = params.get("test_area") || "";
+  const keysight = isKeysightServerArea(areaFilter);
 
   const [projects] = useState(getProjects());
   const [servers, setServers] = useState([]);
@@ -52,6 +55,12 @@ export default function ServersInventoryPage() {
     const next = new URLSearchParams(params);
     if (!value) next.delete(key);
     else next.set(key, value);
+    if (key === "project") {
+      const area = next.get("test_area");
+      if (area && value && !serverAreasForProject(value).includes(area)) {
+        next.delete("test_area");
+      }
+    }
     setParams(next, { replace: true });
   };
 
@@ -94,7 +103,7 @@ export default function ServersInventoryPage() {
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
             <option value="">All areas</option>
-            {SERVER_TEST_AREAS.map((area) => (
+            {(projectFilter ? serverAreasForProject(projectFilter) : SERVER_TEST_AREAS).map((area) => (
               <option key={area} value={area}>
                 {serverAreaLabel(area)}
               </option>
@@ -155,15 +164,26 @@ export default function ServersInventoryPage() {
                   <tr>
                     <th className="px-3 py-2">Project</th>
                     <th className="px-3 py-2">Area</th>
-                    <th className="px-3 py-2">Model</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Line</th>
-                    <th className="px-3 py-2">Serial</th>
-                    <th className="px-3 py-2">IP</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
-                    <th className="hidden px-3 py-2 md:table-cell">MAC</th>
+                    {keysight ? (
+                      <>
+                        <th className="px-3 py-2">Keysight ID</th>
+                        <th className="px-3 py-2">PC IP address</th>
+                        <th className="px-3 py-2">Testhead MAC address</th>
+                        <th className="px-3 py-2">PC MAC address</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-3 py-2">Model</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Line</th>
+                        <th className="px-3 py-2">Serial</th>
+                        <th className="px-3 py-2">IP</th>
+                        <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
+                        <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
+                        <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
+                        <th className="hidden px-3 py-2 md:table-cell">MAC</th>
+                      </>
+                    )}
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
@@ -181,39 +201,58 @@ export default function ServersInventoryPage() {
                         <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
                           {serverAreaLabel(row.test_area)}
                         </td>
-                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
-                          {row.server_model}
-                        </td>
-                        <td className="px-3 py-2">
-                          <span
-                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
-                              status
-                            )}`}
-                          >
-                            {serverStatusLabel(status)}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
-                          {row.line || "—"}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
-                          {row.serial_number || "—"}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs text-blue-700 dark:text-blue-300">
-                          {row.server_ip || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
-                          {row.cpu || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
-                          {row.memory || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                          {row.storage || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
-                          {row.mac_address || "—"}
-                        </td>
+                        {keysight ? (
+                          <>
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
+                              {row.server_model}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-blue-700 dark:text-blue-300">
+                              {row.server_ip || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.testhead_mac_address || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.mac_address || "—"}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
+                              {row.server_model}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
+                                  status
+                                )}`}
+                              >
+                                {serverStatusLabel(status)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
+                              {row.line || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.serial_number || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-blue-700 dark:text-blue-300">
+                              {row.server_ip || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                              {row.cpu || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                              {row.memory || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
+                              {row.storage || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
+                              {row.mac_address || "—"}
+                            </td>
+                          </>
+                        )}
                         <td className="px-3 py-2 text-right">
                           <button
                             type="button"

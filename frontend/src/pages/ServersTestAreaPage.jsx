@@ -3,11 +3,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import API from "../api";
 import PageHeaderWithBack from "../components/PageHeaderWithBack";
 import {
-  SERVER_TEST_AREAS,
   SERVERS_BASE,
   SERVERS_TITLE,
   serverAreaLabel,
+  serverAreasForProject,
   serversListUrl,
+  serversProjectUrl,
+  serversTestAreaUrl,
 } from "../utils/servers";
 
 export default function ServersTestAreaPage() {
@@ -20,6 +22,10 @@ export default function ServersTestAreaPage() {
   useEffect(() => {
     if (!project) {
       navigate(SERVERS_BASE, { replace: true });
+      return;
+    }
+    if (serversProjectUrl(project) !== serversTestAreaUrl(project)) {
+      navigate(serversProjectUrl(project), { replace: true });
       return;
     }
     setLoading(true);
@@ -48,7 +54,7 @@ export default function ServersTestAreaPage() {
         </p>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {SERVER_TEST_AREAS.map((area) => {
+          {serverAreasForProject(project).map((area) => {
             const n = counts[area] || 0;
             return (
               <button

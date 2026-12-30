@@ -193,7 +193,7 @@ class ProjectDocumentPinUpdate(BaseModel):
 
 
 # ===== Servers (FBT rack assets) =====
-SERVER_TEST_AREAS = ("FBT_Mobo", "FBT_Agora", "Keysight")
+SERVER_TEST_AREAS = ("FBT_Mobo", "FBT_Agora", "Keysight", "IC_Programming", "Flying_Probe")
 SERVER_STATUSES = ("production", "on_hold", "development")
 
 
@@ -209,6 +209,7 @@ class ServerBase(BaseModel):
     server_model: str = Field(..., min_length=1, max_length=100)
     serial_number: Optional[str] = Field(default=None, max_length=100)
     mac_address: Optional[str] = Field(default=None, max_length=50)
+    testhead_mac_address: Optional[str] = Field(default=None, max_length=50)
     os_type: Optional[str] = Field(default=None, max_length=50)
     os_version: Optional[str] = Field(default=None, max_length=50)
     line: Optional[str] = Field(default=None, max_length=50)
@@ -244,6 +245,7 @@ class ServerBase(BaseModel):
     @validator(
         "serial_number",
         "mac_address",
+        "testhead_mac_address",
         "os_type",
         "os_version",
         "line",
@@ -276,6 +278,7 @@ class ServerUpdate(BaseModel):
     server_model: Optional[str] = Field(default=None, max_length=100)
     serial_number: Optional[str] = Field(default=None, max_length=100)
     mac_address: Optional[str] = Field(default=None, max_length=50)
+    testhead_mac_address: Optional[str] = Field(default=None, max_length=50)
     os_type: Optional[str] = Field(default=None, max_length=50)
     os_version: Optional[str] = Field(default=None, max_length=50)
     line: Optional[str] = Field(default=None, max_length=50)
@@ -310,6 +313,7 @@ class ServerUpdate(BaseModel):
         "server_model",
         "serial_number",
         "mac_address",
+        "testhead_mac_address",
         "os_type",
         "os_version",
         "line",

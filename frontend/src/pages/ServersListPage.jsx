@@ -7,8 +7,10 @@ import { getTokenSession, hasAdminAccess } from "../utils/auth";
 import { lifecycleBadgeClass } from "../utils/fixtureLifecycle";
 import {
   EMPTY_SERVER_FORM,
-  SERVER_FORM_SECTIONS,
-  SERVER_TEST_AREAS,
+  directServerArea,
+  isKeysightServerArea,
+  serverAreasForProject,
+  serverFormSections,
   SERVERS_BASE,
   SERVERS_TITLE,
   downloadServersCsv,
@@ -17,6 +19,8 @@ import {
   serverSearchBlob,
   serverStatusLabel,
   serversInventoryUrl,
+  serversListUrl,
+  serversProjectUrl,
   serversTestAreaUrl,
 } from "../utils/servers";
 import { textMatchesSearch } from "../utils/searchText";
@@ -71,7 +75,10 @@ export default function ServersListPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const areaOk = SERVER_TEST_AREAS.includes(testArea);
+  const keysight = isKeysightServerArea(testArea) && project === "Keysight";
+  const directArea = directServerArea(project);
+  const areaOk = serverAreasForProject(project).includes(testArea);
+  const formSections = serverFormSections(testArea);
 
   const load = useCallback(() => {
     if (!project || !areaOk) return;
@@ -84,12 +91,20 @@ export default function ServersListPage() {
   }, [project, testArea, areaOk]);
 
   useEffect(() => {
+    if (project === "Hi-Lo") {
+      navigate(serversListUrl("IC Programming", "IC_Programming"), { replace: true });
+      return;
+    }
+    if (testArea === "Keysight" && project !== "Keysight") {
+      navigate(serversListUrl("Keysight", "Keysight"), { replace: true });
+      return;
+    }
     if (!project || !areaOk) {
-      navigate(project ? serversTestAreaUrl(project) : SERVERS_BASE, { replace: true });
+      navigate(project ? serversProjectUrl(project) : SERVERS_BASE, { replace: true });
       return;
     }
     load();
-  }, [project, areaOk, load, navigate]);
+  }, [project, testArea, areaOk, load, navigate]);
 
   useEffect(() => {
     localStorage.setItem("mmis_servers_view", view);
@@ -132,6 +147,7 @@ export default function ServersListPage() {
       server_model: row.server_model || "",
       serial_number: row.serial_number || "",
       mac_address: row.mac_address || "",
+      testhead_mac_address: row.testhead_mac_address || "",
       os_type: row.os_type || "",
       os_version: row.os_version || "",
       line: row.line || "",
@@ -172,7 +188,7 @@ export default function ServersListPage() {
 
   const save = async () => {
     if (!form.server_model.trim()) {
-      setFormError("Model is required.");
+      setFormError(keysight ? "Keysight ID is required." : "Model is required.");
       return;
     }
     setSaving(true);
@@ -219,15 +235,19 @@ export default function ServersListPage() {
     <div className="min-h-screen bg-transparent transition-colors">
       <PageHeaderWithBack
         title={SERVERS_TITLE}
-        onBack={() => navigate(serversTestAreaUrl(project))}
+        onBack={() => navigate(directArea ? SERVERS_BASE : serversTestAreaUrl(project))}
       />
 
       <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-sm font-semibold text-slate-800 dark:text-gray-100">
             <span className="text-blue-600 dark:text-blue-400">{project}</span>
-            <span className="mx-1.5 text-slate-300 dark:text-slate-600">/</span>
-            {serverAreaLabel(testArea)}
+            {!directArea && (
+              <>
+                <span className="mx-1.5 text-slate-300 dark:text-slate-600">/</span>
+                {serverAreaLabel(testArea)}
+              </>
+            )}
             {!loading && (
               <span className="ml-2 font-normal text-slate-400">
                 {servers.length}
@@ -235,7 +255,6 @@ export default function ServersListPage() {
               </span>
             )}
           </h2>
-
           <input
             type="search"
             value={search}
@@ -337,16 +356,27 @@ export default function ServersListPage() {
               <table className="min-w-full text-left text-sm">
                 <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-500">
                   <tr>
-                    <th className="px-3 py-2">Model</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Line</th>
-                    <th className="px-3 py-2">Serial</th>
-                    <th className="px-3 py-2">IP</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
-                    <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
-                    <th className="hidden px-3 py-2 md:table-cell">MAC</th>
-                    <th className="hidden px-3 py-2 xl:table-cell">OS</th>
+                    {keysight ? (
+                      <>
+                        <th className="px-3 py-2">Keysight ID</th>
+                        <th className="px-3 py-2">PC IP address</th>
+                        <th className="px-3 py-2">Testhead MAC address</th>
+                        <th className="px-3 py-2">PC MAC address</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-3 py-2">Model</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Line</th>
+                        <th className="px-3 py-2">Serial</th>
+                        <th className="px-3 py-2">IP</th>
+                        <th className="hidden px-3 py-2 lg:table-cell">CPU</th>
+                        <th className="hidden px-3 py-2 lg:table-cell">Memory</th>
+                        <th className="hidden px-3 py-2 xl:table-cell">Storage</th>
+                        <th className="hidden px-3 py-2 md:table-cell">MAC</th>
+                        <th className="hidden px-3 py-2 xl:table-cell">OS</th>
+                      </>
+                    )}
                     <th className="w-8 px-3 py-2" />
                     {canEdit && <th className="w-16 px-3 py-2" />}
                   </tr>
@@ -363,47 +393,71 @@ export default function ServersListPage() {
                           canEdit ? "cursor-pointer hover:bg-slate-50 dark:hover:bg-gray-700/30" : ""
                         }`}
                       >
-                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
-                          {row.server_model}
-                        </td>
-                        <td className="px-3 py-2">
-                          <span
-                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
-                              status
-                            )}`}
-                          >
-                            {serverStatusLabel(status)}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
-                          {row.line || "—"}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
-                          {row.serial_number || "—"}
-                        </td>
-                        <td className="px-3 py-2">
-                          <div className="flex items-center gap-1">
-                            <span className="font-mono text-xs text-blue-700 dark:text-blue-300">
-                              {row.server_ip || "—"}
-                            </span>
-                            <CopyButton value={row.server_ip} />
-                          </div>
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
-                          {row.cpu || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
-                          {row.memory || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                          {row.storage || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
-                          {row.mac_address || "—"}
-                        </td>
-                        <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
-                          {[row.os_type, row.os_version].filter(Boolean).join(" ") || "—"}
-                        </td>
+                        {keysight ? (
+                          <>
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
+                              {row.server_model}
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="flex items-center gap-1">
+                                <span className="font-mono text-xs text-blue-700 dark:text-blue-300">
+                                  {row.server_ip || "—"}
+                                </span>
+                                <CopyButton value={row.server_ip} />
+                              </div>
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.testhead_mac_address || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.mac_address || "—"}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">
+                              {row.server_model}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${lifecycleBadgeClass(
+                                  status
+                                )}`}
+                              >
+                                {serverStatusLabel(status)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-500 dark:text-gray-400">
+                              {row.line || "—"}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400">
+                              {row.serial_number || "—"}
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="flex items-center gap-1">
+                                <span className="font-mono text-xs text-blue-700 dark:text-blue-300">
+                                  {row.server_ip || "—"}
+                                </span>
+                                <CopyButton value={row.server_ip} />
+                              </div>
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                              {row.cpu || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 lg:table-cell">
+                              {row.memory || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
+                              {row.storage || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-gray-400 md:table-cell">
+                              {row.mac_address || "—"}
+                            </td>
+                            <td className="hidden px-3 py-2 text-xs text-slate-500 dark:text-gray-400 xl:table-cell">
+                              {[row.os_type, row.os_version].filter(Boolean).join(" ") || "—"}
+                            </td>
+                          </>
+                        )}
                         <td className="px-3 py-2">
                           {missing > 0 && (
                             <span
@@ -449,13 +503,15 @@ export default function ServersListPage() {
                         {row.server_model}
                       </p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${lifecycleBadgeClass(
-                            status
-                          )}`}
-                        >
-                          {serverStatusLabel(status)}
-                        </span>
+                        {!keysight && (
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${lifecycleBadgeClass(
+                              status
+                            )}`}
+                          >
+                            {serverStatusLabel(status)}
+                          </span>
+                        )}
                         <span className="font-mono text-xs text-blue-600 dark:text-blue-400">
                           {row.server_ip || "—"}
                         </span>
@@ -479,16 +535,23 @@ export default function ServersListPage() {
                     )}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                    {[
-                      ["Line", row.line],
-                      ["Serial", row.serial_number],
-                      ["CPU", row.cpu],
-                      ["Memory", row.memory],
-                      ["Storage", row.storage],
-                      ["MAC", row.mac_address],
-                      ["OS", [row.os_type, row.os_version].filter(Boolean).join(" ")],
-                      ["UPS", row.ups],
-                    ].map(([label, value]) => (
+                    {(keysight
+                      ? [
+                          ["PC IP address", row.server_ip],
+                          ["Testhead MAC address", row.testhead_mac_address],
+                          ["PC MAC address", row.mac_address],
+                        ]
+                      : [
+                          ["Line", row.line],
+                          ["Serial", row.serial_number],
+                          ["CPU", row.cpu],
+                          ["Memory", row.memory],
+                          ["Storage", row.storage],
+                          ["MAC", row.mac_address],
+                          ["OS", [row.os_type, row.os_version].filter(Boolean).join(" ")],
+                          ["UPS", row.ups],
+                        ]
+                    ).map(([label, value]) => (
                       <div key={label} className="min-w-0">
                         <dt className="text-[10px] uppercase tracking-wide text-slate-400">{label}</dt>
                         <dd className="truncate text-slate-700 dark:text-gray-200">{value || "—"}</dd>
@@ -525,7 +588,7 @@ export default function ServersListPage() {
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-              {SERVER_FORM_SECTIONS.map((section) => (
+              {formSections.map((section) => (
                 <section key={section.id}>
                   <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                     {section.title}
@@ -538,7 +601,8 @@ export default function ServersListPage() {
                           section.fields.length === 1 ||
                           field.key === "network_switch" ||
                           field.key === "server_model" ||
-                          field.key === "status"
+                          field.key === "status" ||
+                          keysight
                             ? "sm:col-span-2"
                             : ""
                         }

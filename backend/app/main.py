@@ -421,8 +421,113 @@ def ensure_servers_columns():
             "memory": "VARCHAR(100)",
             "storage": "VARCHAR(100)",
             "status": "VARCHAR(20) NOT NULL DEFAULT 'production'",
+            "testhead_mac_address": "VARCHAR(50)",
         },
     )
+
+
+def ensure_keysight_servers():
+    """Load the Keysight project server list. Existing filled fields are left as they are."""
+    import json
+    from pathlib import Path
+
+    inspector = inspect(engine)
+    try:
+        columns = {col["name"] for col in inspector.get_columns("servers")}
+    except Exception:
+        return
+    if "testhead_mac_address" not in columns:
+        return
+
+    path = Path(__file__).resolve().parent / "data" / "keysight_servers.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    project = "Keysight"
+    area = "Keysight"
+    with engine.begin() as conn:
+        # Earlier loads stored this list under another project. Move those rows onto Keysight.
+        conn.execute(
+            text(
+                "UPDATE servers SET project_name = :project "
+                "WHERE project_name <> :project AND test_area = :area "
+                "AND server_model LIKE 'KEYSIGHT%' "
+                "AND NOT EXISTS ("
+                "SELECT 1 FROM servers AS kept "
+                "WHERE kept.project_name = :project AND kept.test_area = :area "
+                "AND kept.server_model = servers.server_model)"
+            ),
+            {"project": project, "area": area},
+        )
+        conn.execute(
+            text(
+                "DELETE FROM servers WHERE project_name <> :project AND test_area = :area "
+                "AND server_model LIKE 'KEYSIGHT%'"
+            ),
+            {"project": project, "area": area},
+        )
+        existing = {
+            row[0]: row[1]
+            for row in conn.execute(
+                text(
+                    "SELECT server_model, server_id FROM servers "
+                    "WHERE project_name = :project AND test_area = :area"
+                ),
+                {"project": project, "area": area},
+            )
+        }
+        for row in rows:
+            keysight_id = row["keysight_id"]
+            params = {
+                "project": project,
+                "area": area,
+                "model": keysight_id,
+                "ip": row["pc_ip"],
+                "testhead": row["testhead_mac"],
+                "pc_mac": row["pc_mac"],
+            }
+            if keysight_id not in existing:
+                conn.execute(
+                    text(
+                        "INSERT INTO servers "
+                        "(project_name, test_area, server_model, server_ip, testhead_mac_address, mac_address, status) "
+                        "VALUES (:project, :area, :model, :ip, :testhead, :pc_mac, 'production')"
+                    ),
+                    params,
+                )
+                continue
+            conn.execute(
+                text(
+                    "UPDATE servers SET "
+                    "server_ip = COALESCE(NULLIF(server_ip, ''), :ip), "
+                    "testhead_mac_address = COALESCE(NULLIF(testhead_mac_address, ''), :testhead), "
+                    "mac_address = COALESCE(NULLIF(mac_address, ''), :pc_mac) "
+                    "WHERE server_id = :server_id"
+                ),
+                {**params, "server_id": existing[keysight_id]},
+            )
+
+
+def ensure_direct_project_servers():
+    """IC Programming and Flying Probe keep one server list, not FBT Mobo / FBT Agora."""
+    inspector = inspect(engine)
+    try:
+        inspector.get_columns("servers")
+    except Exception:
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE servers SET project_name = 'IC Programming', test_area = 'IC_Programming' "
+                "WHERE project_name IN ('IC Programming', 'Hi-Lo') "
+                "AND test_area IN ('FBT_Mobo', 'FBT_Agora', 'IC_Programming')"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE servers SET test_area = 'Flying_Probe' "
+                "WHERE project_name = 'Flying Probe' "
+                "AND test_area IN ('FBT_Mobo', 'FBT_Agora')"
+            )
+        )
 
 
 def ensure_inventory_family_column():
@@ -506,6 +611,8 @@ def run_startup_migrations():
             ensure_ic_programming()
             ensure_keysight_fixtures()
             ensure_servers_columns()
+            ensure_keysight_servers()
+            ensure_direct_project_servers()
             ensure_inventory_family_column()
             ensure_calibration_columns()
             ensure_ticket_columns()
